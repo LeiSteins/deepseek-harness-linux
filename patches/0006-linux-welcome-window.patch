@@ -14,81 +14,6 @@ index 3b4da2de..67e41724 100644
  * {
    box-sizing: border-box;
  }
-diff --git a/apps/desktop/src/caption-controls.ts b/apps/desktop/src/caption-controls.ts
-index 8ccb7490..5e284d7a 100644
---- a/apps/desktop/src/caption-controls.ts
-+++ b/apps/desktop/src/caption-controls.ts
-@@ -21,15 +21,19 @@ function icon(name: keyof typeof ICONS): string {
-  * Mount the caption buttons at the window's top-right edge. The renderer owns
-  * their size and spacing so Linux matches the Windows caption; the main process
-  * still owns the window actions and the current maximized state.
-+ * @param options - The window's IPC channel and whether the window can maximize.
-  */
--export function installLinuxCaptionControls(): void {
-+export function installLinuxCaptionControls(
-+  { channel = DESKTOP_IPC.windowControl, maximizable = true }: { channel?: string; maximizable?: boolean } = {},
-+): void {
-   if (process.platform !== 'linux') return
- 
-   const host = document.createElement('div')
-   host.dataset.linuxCaptionControls = ''
-   const shadow = host.attachShadow({ mode: 'open' })
--  const style = document.createElement('style')
--  style.textContent = `
-+  // The welcome document's CSP blocks inline style elements.
-+  const style = new CSSStyleSheet()
-+  style.replaceSync(`
-     :host {
-       position: fixed; top: 0; right: 0; z-index: 1100;
-       height: var(--dsh-windows-titlebar-height, 40px);
-@@ -43,15 +47,17 @@ export function installLinuxCaptionControls(): void {
-       background: transparent; color: var(--dsw-alias-label-secondary);
-       cursor: default; -webkit-app-region: no-drag;
-     }
--    button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
--    button[data-close]:hover { background: #c42b1c; color: #ffffff; }
-+    button:disabled { opacity: 0.4; }
-+    button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-+    button[data-close]:enabled:hover { background: #c42b1c; color: #ffffff; }
-     button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
-     :host-context(html[data-input-modality='pointer']) button:focus-visible { outline-color: transparent; }
-     svg { display: block; }
--  `
-+  `)
-+  shadow.adoptedStyleSheets = [style]
- 
-   const send = (action: WindowAction): void => {
--    void ipcRenderer.invoke(DESKTOP_IPC.windowControl, action).catch(() => {})
-+    void ipcRenderer.invoke(channel, action).catch(() => {})
-   }
-   const createButton = (action: WindowAction): HTMLButtonElement => {
-     const button = document.createElement('button')
-@@ -62,6 +68,7 @@ export function installLinuxCaptionControls(): void {
- 
-   const minimize = createButton('minimize')
-   const maximize = createButton('toggle-maximize')
-+  maximize.disabled = !maximizable
-   const close = createButton('close')
-   close.dataset.close = ''
-   minimize.innerHTML = icon('minimize')
-@@ -84,11 +91,13 @@ export function installLinuxCaptionControls(): void {
-     updateLabels()
-   }
- 
--  ipcRenderer.on(DESKTOP_IPC.windowMaximized, (_event, next: unknown) => {
--    if (typeof next === 'boolean') applyMaximized(next)
--  })
-+  if (maximizable) {
-+    ipcRenderer.on(DESKTOP_IPC.windowMaximized, (_event, next: unknown) => {
-+      if (typeof next === 'boolean') applyMaximized(next)
-+    })
-+  }
- 
--  shadow.append(style, minimize, maximize, close)
-+  shadow.append(minimize, maximize, close)
-   let language: MutationObserver | undefined
-   const install = (): void => {
-     updateLabels()
 diff --git a/apps/desktop/src/preload-welcome.ts b/apps/desktop/src/preload-welcome.ts
 index 6748367e..7adb044a 100644
 --- a/apps/desktop/src/preload-welcome.ts
@@ -171,29 +96,6 @@ index 05b3f6c6..ac0a5371 100644
    ipcMain.handle(WELCOME_IPC.analyticsEnabled, (event) => {
      assertSender(event)
      return operations.analyticsEnabled()
-diff --git a/apps/desktop/tests/caption-controls.client.spec.ts b/apps/desktop/tests/caption-controls.client.spec.ts
-index 1772edc4..b794308c 100644
---- a/apps/desktop/tests/caption-controls.client.spec.ts
-+++ b/apps/desktop/tests/caption-controls.client.spec.ts
-@@ -39,3 +39,18 @@ it('invokes the window actions and swaps the maximize glyph', () => {
-   handler({}, false)
-   expect(buttons[1]!.innerHTML).toContain('width="9" height="9"')
- })
-+
-+it('keeps all three buttons styled together and disables maximizing the fixed-size welcome window', () => {
-+  vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
-+  installLinuxCaptionControls({ channel: 'dsh-welcome:window-control', maximizable: false })
-+  const host = document.querySelector<HTMLElement>('[data-linux-caption-controls]')!
-+  const buttons = [...host.shadowRoot!.querySelectorAll('button')]
-+  expect(buttons).toHaveLength(3)
-+  expect(buttons[1]!.disabled).toBe(true)
-+  for (const button of buttons) button.click()
-+  expect(invoke.mock.calls).toEqual([
-+    ['dsh-welcome:window-control', 'minimize'],
-+    ['dsh-welcome:window-control', 'close'],
-+  ])
-+  expect(on).not.toHaveBeenCalledWith(DESKTOP_IPC.windowMaximized, expect.any(Function))
-+})
 diff --git a/apps/desktop/tests/welcome-window.spec.ts b/apps/desktop/tests/welcome-window.spec.ts
 index 6d2807c4..66f5f95d 100644
 --- a/apps/desktop/tests/welcome-window.spec.ts

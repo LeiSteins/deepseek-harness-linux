@@ -31,15 +31,6 @@ if [[ ${DSH_DESKTOP_TARGET_ARCH:-$arch} != "$arch" ]]; then
   echo "构建架构必须与宿主一致: $arch" >&2
   exit 1
 fi
-if [[ -n $(git status --porcelain) ]]; then
-  echo '请使用干净的上游检出目录。构建会在该目录应用 Linux 补丁。' >&2
-  exit 1
-fi
-if [[ $(jq -r .version package.json) != "$upstream_version" || $(jq -r .version apps/desktop/package.json) != "$upstream_version" ]]; then
-  echo "上游 package.json 的版本须与 $tag 一致。" >&2
-  exit 1
-fi
-
 revision=$(git rev-parse HEAD)
 if [[ -n ${UPSTREAM_REVISION:-} && "$revision" != "$UPSTREAM_REVISION" ]]; then
   echo "上游检出提交与工作流选择的提交不同: $revision" >&2
@@ -58,35 +49,7 @@ export DSH_DESKTOP_BUILD_COMMIT="$revision" DSH_DESKTOP_BUILD_DIRTY=1 DSH_TELEME
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 
-# Validate each patch against the preceding result without modifying the checkout.
-patch_index="$stage/patch-index"
-GIT_INDEX_FILE="$patch_index" git read-tree "$revision"
-patches=(
-  0001-linux-build-runtime.patch
-  0002-linux-tray.patch
-  0003-linux-caption.patch
-  0004-linux-branding.patch
-  0005-linux-release-update.patch
-  0006-linux-welcome-window.patch
-  0007-linux-host-environment.patch
-)
-for patch in "${patches[@]}"; do
-  patch_path="$repo/patches/$patch"
-  if [[ -f "$repo/patches/$tag/$patch" ]]; then
-    patch_path="$repo/patches/$tag/$patch"
-  fi
-  if ! GIT_INDEX_FILE="$patch_index" git apply --cached "$patch_path"; then
-    echo "Linux 补丁 $patch 需要同步至 $tag。" >&2
-    exit 1
-  fi
-done
-if ! GIT_INDEX_FILE="$patch_index" git diff --cached --binary --no-ext-diff --no-textconv --no-color \
-  --src-prefix=a/ --dst-prefix=b/ "$revision" | git apply; then
-  echo "无法将 Linux 补丁写入 $tag 的检出目录。" >&2
-  exit 1
-fi
-install -m 644 "$repo/packaging/electron-builder-linux.config.mjs" apps/desktop/electron-builder-linux.config.mjs
-install -m 644 "$repo/packaging/smoke-linux.mts" apps/desktop/scripts/smoke-linux.mts
+"$repo/scripts/prepare-linux.sh" --apply "$upstream" "$tag"
 
 pnpm install --frozen-lockfile
 pnpm exec vitest run \
