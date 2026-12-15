@@ -122,7 +122,7 @@ index 4faea2d9..383f413e 100644
  }, testTimeout)
  
 +it('packs local client artifacts carrying the explicitly selected community Linux title', async () => {
-+  const title = 'Deepseek Harness'
++  const title = 'DeepSeek Harness'
 +  const root = fixture('local', title)
 +  const result = await pack(root, false, [], title)
 +  expect(result.code, result.output).toBe(0)
@@ -277,10 +277,10 @@ index 43482848..0ff2166f 100644
 +    const environment = {
 +      DSH_BUILD_CLIENT_PROFILE: 'local',
 +      DSH_CLIENT_TITLE: 'Inherited title',
-+      DSH_DESKTOP_LINUX_CLIENT_TITLE: 'Deepseek Harness',
++      DSH_DESKTOP_LINUX_CLIENT_TITLE: 'Custom Linux Title',
 +    }
 +    expect(resolveRepositoryClientBuildEnvironment(fixtureRoot, environment)).toMatchObject({
-+      DSH_CLIENT_BUILD_PROFILE: 'local', DSH_CLIENT_TITLE: 'Deepseek Harness',
++      DSH_CLIENT_BUILD_PROFILE: 'local', DSH_CLIENT_TITLE: 'Custom Linux Title',
 +    })
 +    expect(resolveRepositoryClientBuildEnvironment(fixtureRoot, environment, 'official').DSH_CLIENT_TITLE).toBe('DeepSeek Harness')
 +    expect(resolveRepositoryClientBuildEnvironment(fixtureRoot, { DSH_CLIENT_TITLE: 'Inherited title' }, 'local').DSH_CLIENT_TITLE)

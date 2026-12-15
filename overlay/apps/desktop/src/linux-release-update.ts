@@ -1,4 +1,4 @@
-/** Read the public DSH Linux release list for user-initiated update checks. */
+/** Read the public DeepSeek Harness Linux release list for user-initiated update checks. */
 
 import { compare, valid } from 'semver'
 import { load } from 'js-yaml'

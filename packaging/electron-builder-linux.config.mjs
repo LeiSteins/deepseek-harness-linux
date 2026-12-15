@@ -20,7 +20,7 @@ if (!version || !revision || !nativeVersion || !pacmanVersion) throw new Error('
 // DEB and RPM compare the upstream version before the package revision.
 const nativePackageVersion = ['--version', nativeVersion, '--iteration', revision]
 const executableName = 'dsh-linux'
-const maintainer = 'DSH Linux (Community) <noreply@github.com>'
+const maintainer = 'DeepSeek Harness Linux (Community) <noreply@github.com>'
 const homepage = 'https://github.com/deepseek-ai/deepseek-harness'
 const repository = process.env.GITHUB_REPOSITORY ?? 'LeiSteins/dsh-linux-build'
 const match = /^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)$/u.exec(repository)

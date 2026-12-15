@@ -1,4 +1,4 @@
-name: Build and publish DSH Linux
+name: Build and publish DeepSeek Harness for Linux
 
 on:
   workflow_dispatch:

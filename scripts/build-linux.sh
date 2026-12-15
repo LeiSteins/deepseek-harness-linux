@@ -37,7 +37,7 @@ if [[ -n ${UPSTREAM_REVISION:-} && "$revision" != "$UPSTREAM_REVISION" ]]; then
   exit 1
 fi
 
-export DSH_DESKTOP_LINUX_CLIENT_TITLE='Deepseek Harness'
+export DSH_DESKTOP_LINUX_CLIENT_TITLE='DeepSeek Harness'
 export DSH_DESKTOP_BUILD_VERSION="$upstream_version"
 export DSH_DESKTOP_LINUX_VERSION="$version" DSH_DESKTOP_LINUX_REVISION="$release_revision"
 export DSH_DESKTOP_NATIVE_VERSION="${upstream_version//-/\~}"

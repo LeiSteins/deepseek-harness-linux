@@ -1,62 +1,56 @@
-# DSH Linux 社区构建
+<p align="center">
+  <img src="docs/icon.png" width="112" height="112" alt="DeepSeek Harness">
+</p>
 
-DeepSeek Harness 的 Linux amd64 和 arm64 桌面安装包，由社区维护。
+<h1 align="center">DeepSeek Harness</h1>
+
+<p align="center">
+  Linux 桌面版 · 社区维护 · 支持 AMD64 和 ARM64
+</p>
+
+<p align="center">
+  <a href="https://github.com/LeiSteins/dsh-linux-build/releases"><strong>下载安装包</strong></a> ·
+  <a href="https://www.deepseek.com/harness/">产品官网</a> ·
+  <a href="https://github.com/deepseek-ai/deepseek-harness">上游项目</a> ·
+  <a href="https://github.com/LeiSteins/dsh-linux-build/issues">反馈问题</a>
+</p>
+
+## Linux 版特色
+
+- **托盘快速唤回**　窗口最小化或隐藏后，点击系统托盘图标就能回到工作区。也可以从托盘菜单退出应用。
+- **统一的窗口体验**　欢迎页和主窗口使用一致的标题栏。最大化时按钮切换为还原，全屏时自动隐藏窗口控件。
+- **开箱即用**　桌面应用自带运行环境，无需另外安装 Node.js，也无需更改系统已有的 Node.js 版本。
+- **按安装方式检查更新**　在应用菜单中选择「检查更新…」，应用会根据电脑架构和当前安装格式推荐新版安装包。下载后手动安装即可。
+- **免安装运行**　想先试用，或没有管理员权限时，可以直接运行 AppImage。
 
 ## 下载与安装
 
-打开发布页，在 **Assets** 中按文件名里的 `amd64` 或 `arm64` 选择安装包。旧版文件里的 `x86_64` 对应 `amd64`，`aarch64` 对应 `arm64`。 [GitHub Releases](https://github.com/LeiSteins/dsh-linux-build/releases)
+打开 [发布页](https://github.com/LeiSteins/dsh-linux-build/releases)，在 **Assets** 中选择与你的电脑匹配的文件。Intel 或 AMD 的 64 位电脑选 `amd64`，64 位 ARM 设备选 `arm64`。
 
-| 环境 | 文件 | 安装或运行 |
+在下载目录打开终端，将示例中的 `文件名.deb` 等替换为下载文件的完整名称。
+
+| 系统或使用方式 | 格式 | 安装或运行 |
 | --- | --- | --- |
-| Debian、Ubuntu | `.deb` | `sudo apt install ./文件名.deb` |
-| Fedora | `.rpm` | `sudo dnf install ./文件名.rpm` |
-| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./文件名.pkg.tar.zst` |
-| 便携运行 | `.AppImage` | `chmod +x 文件名.AppImage` 后运行 `./文件名.AppImage` |
+| Debian、Ubuntu | DEB | `sudo apt install ./文件名.deb` |
+| Fedora | RPM | `sudo dnf install ./文件名.rpm` |
+| Arch Linux | Arch 包 | `sudo pacman -U ./文件名.pkg.tar.zst` |
+| 便携运行 | AppImage | `chmod +x ./文件名.AppImage && ./文件名.AppImage` |
 
-在应用菜单选择 **检查更新…**，下载新版后按上表安装。从旧命名的安装包迁移时，请直接从发布页下载安装包并重新安装。需要镜像时，退出应用，然后用 `DSH_LINUX_UPDATE_MIRROR=https://gh-proxy.org/ dsh-linux` 启动。便携版将命令中的 `dsh-linux` 换成 AppImage 路径。
+安装后，在应用菜单中搜索 **DeepSeek Harness** 即可启动。社区安装包未签名，可使用发布页中的 `SHA256SUMS` 校验下载文件。
 
-## 自行构建
+<details>
+<summary>更新时如何使用下载镜像？</summary>
 
-在 Linux amd64 或 arm64 环境准备构建依赖和对应版本的 Node.js、pnpm，然后将下方 `tag` 换成要构建的上游版本标签。脚本按宿主架构原生构建。 [构建环境](.github/workflows/build-linux.yml) · [上游版本](https://github.com/deepseek-ai/deepseek-harness/releases)
-
-```sh
-git clone https://github.com/LeiSteins/dsh-linux-build.git
-cd dsh-linux-build
-
-tag=dsh-v0.3.0-rc.2
-git clone --depth 1 --branch "$tag" https://github.com/deepseek-ai/deepseek-harness.git upstream
-./scripts/build-linux.sh upstream "$tag" dist
-```
-
-构建完成后，在 `dist/` 中选择安装包，按上表安装。
-
-## 维护 Linux 补丁
-
-在干净的上游检出目录上运行兼容性检查，只需 Bash、Git 和 jq，无需安装 Node.js 依赖。
+完全退出应用，然后在终端运行以下命令。使用 AppImage 时，将 `dsh-linux` 换成 AppImage 文件路径。
 
 ```sh
-./scripts/prepare-linux.sh --check upstream "$tag"
+DSH_LINUX_UPDATE_MIRROR=https://gh-proxy.org/ dsh-linux
 ```
 
-检查与构建共用同一套逻辑。脚本按编号依次选择补丁，每个编号只取第一个匹配的文件。
-
-1. 精确标签目录，如 `patches/dsh-v0.2.3-alpha.2/`。
-2. 同一上游版本的系列目录，如 `patches/series/0.3.0/`，适用于 `0.3.0` 及其所有预发布版本。
-3. 通用目录 `patches/`。
-
-修改上游已有文件时使用补丁。新增源码和测试按上游相对路径放在 `overlay/`，并登记到 [prepare-linux.sh](scripts/prepare-linux.sh) 的 `overlay` 列表。脚本在临时 Git 索引中合并补丁、新增文件和打包配置，遇到同名文件时停止。只有 `--apply` 会写入上游工作区，完整构建已包含此步骤。
-
-[兼容性检查](.github/workflows/check-patches.yml) 在 PR、推送至 main 或手动触发时验证历史版本。适配新版本后请更新矩阵。发布流程还会在启动双架构构建前检查本次选定的上游提交。
-
-## 发布
-
-在 GitHub Actions 手动运行 **Build and publish DSH Linux**。需要指定发布修订号时，填写 `release_revision`。
+</details>
 
 ## 致谢
 
-- [DeepSeek Harness 官网](https://www.deepseek.com/harness/)
-- [LinuxDO 社区](https://linux.do/)
+感谢 [DeepSeek](https://github.com/deepseek-ai/deepseek-harness) 开源 DeepSeek Harness，感谢 [LINUX DO 社区](https://linux.do/) 的支持。
 
-## License
-
-本项目采用 [MIT 许可证](LICENSE)。
+[构建指南](docs/build.md) · [MIT 许可证](LICENSE)

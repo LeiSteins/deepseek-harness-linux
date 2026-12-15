@@ -54,9 +54,9 @@ verify_uploaded_assets() {
   done
 }
 
-title="DSH Linux $version"
+title="DeepSeek Harness Linux $version"
 notes=$(cat <<NOTES
-上游版本 [\`$upstream_tag\`](https://github.com/$UPSTREAM_REPOSITORY/releases/tag/$upstream_tag) 的 DSH Linux 社区构建，适用于 amd64 和 arm64。
+上游版本 [\`$upstream_tag\`](https://github.com/$UPSTREAM_REPOSITORY/releases/tag/$upstream_tag) 的 DeepSeek Harness Linux 社区构建，适用于 amd64 和 arm64。
 
 - Debian / Ubuntu：下载 \`.deb\`，运行 \`sudo apt install ./文件名.deb\`。
 - Fedora：下载 \`.rpm\`，运行 \`sudo dnf install ./文件名.rpm\`。
