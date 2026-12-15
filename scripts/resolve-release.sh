@@ -50,7 +50,7 @@ fi
 release_tag=$upstream_tag-$release_revision
 version=$upstream_version-$release_revision
 existing=$(find_release "$release_tag" <<< "$releases")
-if release_has_legacy_names "$existing" "$version"; then
+if [[ "$overwrite" == false ]] && release_has_legacy_names "$existing" "$version"; then
   echo "$release_tag 已包含旧命名的安装包，请指定更高的发布修订号。" >&2
   exit 1
 fi

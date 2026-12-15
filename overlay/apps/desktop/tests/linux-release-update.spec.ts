@@ -214,3 +214,32 @@ it('does not contact GitHub after cancelling a mirror request', async () => {
     .rejects.toMatchObject({ name: 'AbortError' })
   expect(request).toHaveBeenCalledOnce()
 })
+
+const limited = () => new Response(null, { status: 403, headers: { 'X-RateLimit-Remaining': '0' } })
+function checksums(version: string, prefix: string): string {
+  return ['deb', 'rpm', 'AppImage', 'pkg.tar.zst'].map(ext =>
+    `${'a'.repeat(64)}  ${prefix}-${version}-amd64.${ext}\n`).join('')
+}
+
+it.each(['DeepSeek-Harness-for-Linux', 'dsh-linux'])('checks %s assets when GitHub quota runs out', async prefix => {
+  const version = '0.3.0-rc.2-1'
+  const config = 'provider: github\nowner: LeiSteins\nrepo: dsh-linux-build\n'
+  const request = vi.fn().mockResolvedValueOnce(limited()).mockResolvedValueOnce(new Response(checksums(version, prefix)))
+  const page = 'https://github.com/LeiSteins/deepseek-harness-linux/releases'
+  await expect(checkLinuxReleaseUpdate(config, '0.3.0-rc.1-1', 'x64', 'deb', request, signal)).resolves.toMatchObject({
+    kind: 'available', url: `${page}/download/dsh-v${version}/${prefix}-${version}-amd64.deb`,
+  })
+  expect(request.mock.calls[0]?.[0]).toContain('/LeiSteins/deepseek-harness-linux/releases?')
+  expect(request.mock.calls[1]).toEqual([`${page}/latest/download/SHA256SUMS`, expect.objectContaining({ credentials: 'omit' })])
+})
+
+it.each([
+  [checksums('1.0.0-1', 'dsh-linux'), 'current'],
+  ['<html>error</html>', 'service-error'],
+  [checksums('1.0.0-1', 'dsh-linux') + checksums('1.0.0-2', 'dsh-linux'), 'service-error'],
+  [checksums('0.9.0-1', 'dsh-linux'), 'service-error'],
+  [checksums('1.0.0-2', 'dsh-linux').split('\n')[0]!, 'incomplete'],
+])('validates the fallback manifest before reporting status %#', async (body, kind) => {
+  const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 })).mockResolvedValueOnce(new Response(body))
+  await expect(checkLinuxReleaseUpdate(updateConfig, '1.0.0-1', 'x64', 'deb', request, signal)).resolves.toEqual({ kind })
+})

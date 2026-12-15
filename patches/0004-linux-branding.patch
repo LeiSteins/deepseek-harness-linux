@@ -55,7 +55,7 @@ index 5c28a428..c8746cb8 100644
      ...(usesCustomCaption && primary ? {
        backgroundColor: chromeFallbackFill(),
        titleBarStyle: 'hidden' as const,
-@@ -1182,7 +1185,7 @@ async function main(): Promise<void> {
+@@ -1182,10 +1185,14 @@ async function main(): Promise<void> {
    const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
      : join(process.resourcesPath, 'icon.png')
    app.setAboutPanelOptions({
@@ -64,6 +64,14 @@ index 5c28a428..c8746cb8 100644
      applicationVersion: app.getVersion(),
      // The release has no separate build number; omit Electron's bundle version.
      version: '',
+-    copyright: '',
++    copyright: process.platform === 'linux' && app.isPackaged
++      ? `${currentDesktopLocale().id === 'zh-CN' ? 'Linux 社区构建' : 'Linux community build'}\nhttps://github.com/LeiSteins/deepseek-harness-linux`
++      : '',
++    ...(process.platform === 'linux' && app.isPackaged
++      ? { website: 'https://github.com/LeiSteins/deepseek-harness-linux' } : {}),
+     iconPath: applicationIconPath,
+   })
 diff --git a/apps/desktop/src/welcome-window.ts b/apps/desktop/src/welcome-window.ts
 index 61fda9e3..05b3f6c6 100644
 --- a/apps/desktop/src/welcome-window.ts

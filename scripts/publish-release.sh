@@ -12,7 +12,7 @@ overwrite=${OVERWRITE:-false}
 [[ "$overwrite" == true || "$overwrite" == false ]] || { echo "无效的 overwrite 输入: $overwrite" >&2; exit 1; }
 repo=${GITHUB_REPOSITORY:?}
 existing=$(gh api --paginate --slurp "repos/$repo/releases?per_page=100" | find_release "$tag")
-if release_has_legacy_names "$existing" "$version"; then
+if [[ "$overwrite" == false ]] && release_has_legacy_names "$existing" "$version"; then
   echo "$tag 已包含旧命名的安装包，请指定更高的发布修订号。" >&2
   exit 1
 fi
@@ -116,6 +116,19 @@ fi
 
 uploaded=$(gh api "repos/$repo/releases/$release_id/assets?per_page=100")
 verify_uploaded_assets "$uploaded" "${assets[@]}"
+
+# Only retire old installer names after every replacement has been verified.
+if [[ "$overwrite" == true ]]; then
+  legacy_ids=$(jq -r --arg prefix "dsh-linux-$version-" '
+    .[] | select(.name | startswith($prefix) and
+      (ltrimstr($prefix) | test("^(amd64|arm64|x86_64|aarch64)[.](deb|rpm|AppImage|pkg[.]tar[.]zst)$"))) | .id
+  ' <<< "$uploaded")
+  if [[ -n "$legacy_ids" ]]; then
+    while read -r id; do
+      gh api --method DELETE "repos/$repo/releases/assets/$id"
+    done <<< "$legacy_ids"
+  fi
+fi
 
 gh release edit "$tag" --repo "$repo" --target "$revision" --title "$title" \
   --notes "$notes" --prerelease=false --draft=false
