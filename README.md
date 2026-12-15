@@ -13,10 +13,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LeiSteins/dsh-linux-build/releases"><strong>Download for Linux</strong></a> ·
+  <a href="https://github.com/LeiSteins/deepseek-harness-linux/releases"><strong>Download for Linux</strong></a> ·
   <a href="https://www.deepseek.com/harness/">Official website</a> ·
   <a href="https://github.com/deepseek-ai/deepseek-harness">Upstream project</a> ·
-  <a href="https://github.com/LeiSteins/dsh-linux-build/issues">Report an issue</a>
+  <a href="https://github.com/LeiSteins/deepseek-harness-linux/issues">Report an issue</a>
 </p>
 
 ## Linux features
@@ -29,7 +29,7 @@
 
 ## Download and install
 
-Open [Releases](https://github.com/LeiSteins/dsh-linux-build/releases) and look under **Assets**. Choose `amd64` for 64-bit Intel or AMD computers, or `arm64` for 64-bit ARM devices.
+Open [Releases](https://github.com/LeiSteins/deepseek-harness-linux/releases) and look under **Assets**. Choose `amd64` for 64-bit Intel or AMD computers, or `arm64` for 64-bit ARM devices.
 
 Open a terminal in your download directory. Replace the example filename in the command below with the full name of your download.
 
@@ -41,6 +41,8 @@ Open a terminal in your download directory. Replace the example filename in the 
 | Portable | AppImage | `chmod +x ./filename.AppImage && ./filename.AppImage` |
 
 After installation, search for **DeepSeek Harness** in your desktop’s application menu. The community packages are unsigned. You can verify your download against the `SHA256SUMS` file on the release page.
+
+**Upgrading from a `dsh-linux-…` download?** Older versions may not detect packages named `DeepSeek-Harness-for-Linux-…`. Download the new package from [Releases](https://github.com/LeiSteins/deepseek-harness-linux/releases) and install it manually once. The launch command remains `dsh-linux`.
 
 <details>
 <summary>How do I use a download mirror for updates?</summary>

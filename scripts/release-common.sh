@@ -32,7 +32,7 @@ pacman_version() {
 package_names() {
   local version=$1 arch=$2 extension
   for extension in deb rpm AppImage pkg.tar.zst; do
-    printf 'dsh-linux-%s-%s.%s\n' "$version" "$arch" "$extension"
+    printf 'DeepSeek-Harness-for-Linux-%s-%s.%s\n' "$version" "$arch" "$extension"
   done
 }
 
@@ -69,6 +69,6 @@ release_has_assets() {
 
 release_has_legacy_names() {
   jq -e --arg prefix "dsh-linux-$2-" '
-    any(.assets[]?.name; startswith($prefix + "x86_64.") or startswith($prefix + "aarch64."))
+    any(.assets[]?.name; startswith($prefix))
   ' <<< "$1" >/dev/null
 }

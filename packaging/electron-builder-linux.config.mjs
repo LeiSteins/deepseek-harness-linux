@@ -20,9 +20,9 @@ if (!version || !revision || !nativeVersion || !pacmanVersion) throw new Error('
 // DEB and RPM compare the upstream version before the package revision.
 const nativePackageVersion = ['--version', nativeVersion, '--iteration', revision]
 const executableName = 'dsh-linux'
-const maintainer = 'DeepSeek Harness Linux (Community) <noreply@github.com>'
+const maintainer = 'DeepSeek Harness for Linux (Community) <noreply@github.com>'
 const homepage = 'https://github.com/deepseek-ai/deepseek-harness'
-const repository = process.env.GITHUB_REPOSITORY ?? 'LeiSteins/dsh-linux-build'
+const repository = process.env.GITHUB_REPOSITORY ?? 'LeiSteins/deepseek-harness-linux'
 const match = /^([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)$/u.exec(repository)
 if (!match || match[2] === '.' || match[2] === '..') throw new Error('Expected GITHUB_REPOSITORY in owner/repo format')
 const [, owner, repo] = match
@@ -31,7 +31,7 @@ export default {
   electronVersion: readFileSync(join(electron, 'version'), 'utf8').trim(),
   productName,
   executableName,
-  artifactName: `dsh-linux-\${version}-${packageArch}.\${ext}`,
+  artifactName: `DeepSeek-Harness-for-Linux-\${version}-${packageArch}.\${ext}`,
   // Use the Linux release version for the Electron shell and installer filenames.
   extraMetadata: { ...config.extraMetadata, version, homepage, desktopName: `${executableName}.desktop` },
   // electron-builder embeds this provider in resources/app-update.yml even with --publish never.
@@ -66,7 +66,7 @@ export default {
   },
   pacman: {
     packageName: executableName,
-    artifactName: `dsh-linux-\${version}-${packageArch}.pkg.tar.zst`,
+    artifactName: `DeepSeek-Harness-for-Linux-\${version}-${packageArch}.pkg.tar.zst`,
     compression: 'zstd',
     fpm: ['--version', pacmanVersion, '--iteration', revision],
     depends: [

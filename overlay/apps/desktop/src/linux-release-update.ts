@@ -1,4 +1,4 @@
-/** Read the public DeepSeek Harness Linux release list for user-initiated update checks. */
+/** Read the public DeepSeek Harness for Linux release list for user-initiated update checks. */
 
 import { compare, valid } from 'semver'
 import { load } from 'js-yaml'
@@ -41,9 +41,7 @@ function githubRepository(appUpdateConfig: string): string {
   return `${config.owner}/${config.repo}`
 }
 
-function installerName(version: string, suffix: string): string {
-  return `dsh-linux-${version}-${suffix}`
-}
+const installerPrefixes = ['DeepSeek-Harness-for-Linux', 'dsh-linux'] as const
 
 function uploadedAssets(assets: unknown): Map<string, number> {
   const uploaded = new Map<string, number>()
@@ -66,7 +64,8 @@ function findReleaseInstallers(
   for (const [type, extension] of Object.entries(installerExtensions)) {
     // Older releases can still update installers that existed before Arch support.
     if (type === 'pacman' && packageType !== 'pacman') continue
-    const installer = architectures.map(arch => installerName(version, `${arch}.${extension}`))
+    const installer = installerPrefixes.flatMap(prefix =>
+      architectures.map(arch => `${prefix}-${version}-${arch}.${extension}`))
       .find(name => uploaded.has(name))
     if (installer === undefined) return undefined
     installers.set(type, installer)

@@ -1,12 +1,12 @@
-# DeepSeek Harness Linux 构建指南
+# DeepSeek Harness for Linux 构建指南
 
 ## 自行构建
 
 在 Linux amd64 或 arm64 环境准备构建依赖和对应版本的 Node.js、pnpm，然后将下方 `tag` 换成要构建的上游版本标签。脚本按宿主架构原生构建。 [构建环境](../.github/workflows/build-linux.yml) · [上游版本](https://github.com/deepseek-ai/deepseek-harness/releases)
 
 ```sh
-git clone https://github.com/LeiSteins/dsh-linux-build.git
-cd dsh-linux-build
+git clone https://github.com/LeiSteins/deepseek-harness-linux.git
+cd deepseek-harness-linux
 
 tag=dsh-v0.3.0-rc.2
 git clone --depth 1 --branch "$tag" https://github.com/deepseek-ai/deepseek-harness.git upstream

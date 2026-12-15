@@ -13,10 +13,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LeiSteins/dsh-linux-build/releases"><strong>下载安装包</strong></a> ·
+  <a href="https://github.com/LeiSteins/deepseek-harness-linux/releases"><strong>下载安装包</strong></a> ·
   <a href="https://www.deepseek.com/harness/">产品官网</a> ·
   <a href="https://github.com/deepseek-ai/deepseek-harness">上游项目</a> ·
-  <a href="https://github.com/LeiSteins/dsh-linux-build/issues">反馈问题</a>
+  <a href="https://github.com/LeiSteins/deepseek-harness-linux/issues">反馈问题</a>
 </p>
 
 ## Linux 版特色
@@ -29,7 +29,7 @@
 
 ## 下载与安装
 
-打开 [发布页](https://github.com/LeiSteins/dsh-linux-build/releases)，在 **Assets** 中选择与你的电脑匹配的文件。Intel 或 AMD 的 64 位电脑选 `amd64`，64 位 ARM 设备选 `arm64`。
+打开 [发布页](https://github.com/LeiSteins/deepseek-harness-linux/releases)，在 **Assets** 中选择与你的电脑匹配的文件。Intel 或 AMD 的 64 位电脑选 `amd64`，64 位 ARM 设备选 `arm64`。
 
 在下载目录打开终端，将示例中的 `文件名.deb` 等替换为下载文件的完整名称。
 
@@ -41,6 +41,8 @@
 | 便携运行 | AppImage | `chmod +x ./文件名.AppImage && ./文件名.AppImage` |
 
 安装后，在应用菜单中搜索 **DeepSeek Harness** 即可启动。社区安装包未签名，可使用发布页中的 `SHA256SUMS` 校验下载文件。
+
+**从旧版升级**　旧版应用可能无法识别以 `DeepSeek-Harness-for-Linux-` 开头的安装包。如果之前下载的文件以 `dsh-linux-` 开头，请从[发布页](https://github.com/LeiSteins/deepseek-harness-linux/releases)手动下载安装一次新版。启动命令仍为 `dsh-linux`。
 
 <details>
 <summary>更新时如何使用下载镜像？</summary>

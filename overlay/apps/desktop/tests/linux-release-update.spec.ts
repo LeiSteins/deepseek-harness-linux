@@ -8,7 +8,7 @@ const mirror = 'https://mirror.example/'
 const releasesApi = `https://api.github.com/repos/${repository}/releases?per_page=100&page=1`
 
 function downloadUrl(version: string, suffix: string): string {
-  return `https://github.com/${repository}/releases/download/dsh-v${version}/dsh-linux-${version}-${suffix}`
+  return `https://github.com/${repository}/releases/download/dsh-v${version}/DeepSeek-Harness-for-Linux-${version}-${suffix}`
 }
 
 function release(version: string, draft = false) {
@@ -16,8 +16,8 @@ function release(version: string, draft = false) {
     draft, tag_name: `dsh-v${version}`,
     prerelease: version.includes('-'),
     assets: [
-      `dsh-linux-${version}-amd64.deb`, `dsh-linux-${version}-amd64.rpm`,
-      `dsh-linux-${version}-amd64.AppImage`, 'SHA256SUMS',
+      `DeepSeek-Harness-for-Linux-${version}-amd64.deb`, `DeepSeek-Harness-for-Linux-${version}-amd64.rpm`,
+      `DeepSeek-Harness-for-Linux-${version}-amd64.AppImage`, 'SHA256SUMS',
     ].map(name => ({ name, state: 'uploaded', size: 1 })),
   }
 }
@@ -36,7 +36,7 @@ it.each([
     kind: 'available',
     version: '0.2.3-alpha.10',
     url: downloadUrl('0.2.3-alpha.10', suffix),
-    installer: `dsh-linux-0.2.3-alpha.10-${suffix}`,
+    installer: `DeepSeek-Harness-for-Linux-0.2.3-alpha.10-${suffix}`,
   })
   expect(request.mock.calls.map(([url]) => url)).toEqual([1, 2].map(page =>
     `https://api.github.com/repos/${repository}/releases?per_page=100&page=${page}`))
@@ -49,12 +49,12 @@ it.each([
   const version = '0.2.3-alpha.2-2'
   const compatible = release(version)
   for (const armSuffix of ['arm64.deb', 'arm64.rpm', 'arm64.AppImage', 'arm64.pkg.tar.zst']) {
-    compatible.assets.push({ name: `dsh-linux-${version}-${armSuffix}`, state: 'uploaded', size: 1 })
+    compatible.assets.push({ name: `DeepSeek-Harness-for-Linux-${version}-${armSuffix}`, state: 'uploaded', size: 1 })
   }
   const unsupported = release('0.2.3-alpha.2-3')
   const request = async () => Response.json([compatible, unsupported])
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2-1', 'arm64', type, request, signal)).resolves.toEqual({
-    kind: 'available', version, url: downloadUrl(version, suffix), installer: `dsh-linux-${version}-${suffix}`,
+    kind: 'available', version, url: downloadUrl(version, suffix), installer: `DeepSeek-Harness-for-Linux-${version}-${suffix}`,
   })
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2-1', 'arm64', type,
     async () => Response.json([unsupported]), signal)).resolves.toEqual({ kind: 'incomplete' })
@@ -66,18 +66,32 @@ it.each([
 ])('prefers $canonical filenames and still accepts $legacy filenames', async ({ arch, canonical, legacy }) => {
   const version = '0.2.3-alpha.10'
   const compatible = release(version)
-  compatible.assets = ['deb', 'AppImage'].map(ext => ({ name: `dsh-linux-${version}-${canonical}.${ext}`, state: 'uploaded', size: 1 }))
-    .concat(['rpm', 'pkg.tar.zst'].map(ext => ({ name: `dsh-linux-${version}-${legacy}.${ext}`, state: 'uploaded', size: 1 })))
+  compatible.assets = ['deb', 'AppImage'].map(ext => ({ name: `DeepSeek-Harness-for-Linux-${version}-${canonical}.${ext}`, state: 'uploaded', size: 1 }))
+    .concat(['rpm', 'pkg.tar.zst'].map(ext => ({ name: `DeepSeek-Harness-for-Linux-${version}-${legacy}.${ext}`, state: 'uploaded', size: 1 })))
     .concat({ name: 'SHA256SUMS', state: 'uploaded', size: 1 })
   const request = async () => Response.json([compatible])
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2', arch, 'pacman', request, signal)).resolves.toMatchObject({
     kind: 'available', url: downloadUrl(version, `${legacy}.pkg.tar.zst`),
   })
-  const installer = `dsh-linux-${version}-${canonical}.pkg.tar.zst`
+  const installer = `DeepSeek-Harness-for-Linux-${version}-${canonical}.pkg.tar.zst`
   compatible.assets.push({ name: installer, state: 'uploaded', size: 1 })
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2', arch, 'pacman', request, signal)).resolves.toMatchObject({
     kind: 'available', installer, url: downloadUrl(version, `${canonical}.pkg.tar.zst`),
   })
+})
+
+it('uses the old release prefix when necessary and prefers the new one when both exist', async () => {
+  const version = '0.3.0-rc.2-1'
+  const previous = release(version)
+  for (const asset of previous.assets) asset.name = asset.name.replace('DeepSeek-Harness-for-Linux-', 'dsh-linux-')
+  const check = () => checkLinuxReleaseUpdate(updateConfig, '0.3.0-rc.1-1', 'x64', 'deb',
+    async () => Response.json([previous]), signal)
+  const installer = `dsh-linux-${version}-amd64.deb`
+  await expect(check()).resolves.toMatchObject({
+    kind: 'available', installer, url: `https://github.com/${repository}/releases/download/dsh-v${version}/${installer}`,
+  })
+  previous.assets.push(...release(version).assets)
+  await expect(check()).resolves.toMatchObject({ kind: 'available', url: downloadUrl(version, 'amd64.deb') })
 })
 
 it('accepts a full release after its preview and opens the page for an unpacked build', async () => {
@@ -100,7 +114,7 @@ it.each([
 ])('compares upstream versions before Linux revisions when updating %s', async (current, versions, version) => {
   const request = async () => Response.json(versions.map(candidate => release(candidate)))
   await expect(checkLinuxReleaseUpdate(updateConfig, current, 'x64', 'deb', request, signal)).resolves.toEqual({
-    kind: 'available', version, url: downloadUrl(version, 'amd64.deb'), installer: `dsh-linux-${version}-amd64.deb`,
+    kind: 'available', version, url: downloadUrl(version, 'amd64.deb'), installer: `DeepSeek-Harness-for-Linux-${version}-amd64.deb`,
   })
 })
 
@@ -119,7 +133,7 @@ it('reports a higher release with a missing checksum as incomplete', async () =>
 it('requires and recommends the pacman installer for an Arch installation', async () => {
   const newer = release('0.2.3-rc.1')
   const arch = release('0.2.3-alpha.10')
-  const installer = 'dsh-linux-0.2.3-alpha.10-amd64.pkg.tar.zst'
+  const installer = 'DeepSeek-Harness-for-Linux-0.2.3-alpha.10-amd64.pkg.tar.zst'
   arch.assets.push({ name: installer, state: 'uploaded', size: 1 })
   const request = async () => Response.json([newer, arch])
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2', 'x64', 'pacman', request, signal)).resolves.toEqual({
@@ -159,7 +173,7 @@ it('uses the configured HTTPS mirror for release metadata and the matching insta
     .mockResolvedValueOnce(new Response(null, { headers: { 'Content-Length': '1' } }))
   const url = downloadUrl(version, 'amd64.deb')
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2', 'x64', 'deb', request, signal, mirror.slice(0, -1)))
-    .resolves.toEqual({ kind: 'available', version, url, mirrorUrl: mirror + url, installer: `dsh-linux-${version}-amd64.deb` })
+    .resolves.toEqual({ kind: 'available', version, url, mirrorUrl: mirror + url, installer: `DeepSeek-Harness-for-Linux-${version}-amd64.deb` })
   expect(request).toHaveBeenCalledTimes(2)
   expect(request).toHaveBeenNthCalledWith(1, mirror + releasesApi, expect.objectContaining({ credentials: 'omit' }))
   expect(request).toHaveBeenNthCalledWith(2, mirror + url, expect.objectContaining({ method: 'HEAD', credentials: 'omit' }))
@@ -174,7 +188,7 @@ it('restarts the release lookup on GitHub after a mirror failure and uses GitHub
     .mockResolvedValueOnce(Response.json([release(version)]))
     .mockResolvedValueOnce(new Response(null, { headers: { 'Content-Length': '2' } }))
   await expect(checkLinuxReleaseUpdate(updateConfig, '0.2.3-alpha.2', 'x64', 'appimage', request, signal, mirror))
-    .resolves.toEqual({ kind: 'available', version, url, installer: `dsh-linux-${version}-amd64.AppImage` })
+    .resolves.toEqual({ kind: 'available', version, url, installer: `DeepSeek-Harness-for-Linux-${version}-amd64.AppImage` })
   expect(request.mock.calls.map(([requestUrl]) => requestUrl)).toEqual([
     mirror + releasesApi, mirror + releasesApi.replace(/page=1$/u, 'page=2'), releasesApi, mirror + url,
   ])

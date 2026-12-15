@@ -133,7 +133,7 @@ import { load } from 'js-yaml'
 
 const update = load(readFileSync(process.argv[2], 'utf8'))
 assert.equal(update.provider, 'github')
-assert.equal(`${update.owner}/${update.repo}`, process.env.GITHUB_REPOSITORY ?? 'LeiSteins/dsh-linux-build')
+assert.equal(`${update.owner}/${update.repo}`, process.env.GITHUB_REPOSITORY ?? 'LeiSteins/deepseek-harness-linux')
 assert.equal(update.publishAutoUpdate, false)
 assert.ok(update.updaterCacheDirName)
 JS

@@ -131,7 +131,7 @@ jobs:
       - name: Upload verified packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: dsh-linux-${{ needs.resolve.outputs.version }}-${{ matrix.package_arch }}
+          name: DeepSeek-Harness-for-Linux-${{ needs.resolve.outputs.version }}-${{ matrix.package_arch }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
@@ -157,7 +157,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.build.result == 'success'
         with:
-          pattern: dsh-linux-${{ needs.resolve.outputs.version }}-*
+          pattern: DeepSeek-Harness-for-Linux-${{ needs.resolve.outputs.version }}-*
           path: artifacts
       - name: Assemble the release from both architectures
         if: needs.build.result == 'success'
@@ -166,9 +166,9 @@ jobs:
         run: |
           mkdir dist
           for arch in amd64 arm64; do
-            dir="artifacts/dsh-linux-$VERSION-$arch"
+            dir="artifacts/DeepSeek-Harness-for-Linux-$VERSION-$arch"
             cat "$dir/SHA256SUMS" >> dist/SHA256SUMS
-            mv -- "$dir"/dsh-linux-* dist/
+            mv -- "$dir"/DeepSeek-Harness-for-Linux-* dist/
           done
       - name: Publish or promote the release
         env:
