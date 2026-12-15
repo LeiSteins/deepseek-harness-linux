@@ -13,7 +13,7 @@ git clone --depth 1 --branch "$tag" https://github.com/deepseek-ai/deepseek-harn
 ./scripts/build-linux.sh upstream "$tag" dist
 ```
 
-构建完成后，在 `dist/` 中选择安装包，参照 [下载与安装](../README.md#下载与安装) 操作。
+构建完成后，在 `dist/` 中选择安装包，参照 [下载与安装](../README.zh.md#下载与安装) 操作。
 
 ## 维护 Linux 补丁
 

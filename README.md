@@ -5,43 +5,47 @@
 <h1 align="center">DeepSeek Harness</h1>
 
 <p align="center">
-  Linux 桌面版 · 社区维护 · 支持 AMD64 和 ARM64
+  <strong>English</strong> · <a href="README.zh.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LeiSteins/dsh-linux-build/releases"><strong>下载安装包</strong></a> ·
-  <a href="https://www.deepseek.com/harness/">产品官网</a> ·
-  <a href="https://github.com/deepseek-ai/deepseek-harness">上游项目</a> ·
-  <a href="https://github.com/LeiSteins/dsh-linux-build/issues">反馈问题</a>
+  Community-maintained Linux desktop builds for AMD64 and ARM64
 </p>
 
-## Linux 版特色
+<p align="center">
+  <a href="https://github.com/LeiSteins/dsh-linux-build/releases"><strong>Download for Linux</strong></a> ·
+  <a href="https://www.deepseek.com/harness/">Official website</a> ·
+  <a href="https://github.com/deepseek-ai/deepseek-harness">Upstream project</a> ·
+  <a href="https://github.com/LeiSteins/dsh-linux-build/issues">Report an issue</a>
+</p>
 
-- **托盘快速唤回**　窗口最小化或隐藏后，点击系统托盘图标就能回到工作区。也可以从托盘菜单退出应用。
-- **统一的窗口体验**　欢迎页和主窗口使用一致的标题栏。最大化时按钮切换为还原，全屏时自动隐藏窗口控件。
-- **开箱即用**　桌面应用自带运行环境，无需另外安装 Node.js，也无需更改系统已有的 Node.js 版本。
-- **按安装方式检查更新**　在应用菜单中选择「检查更新…」，应用会根据电脑架构和当前安装格式推荐新版安装包。下载后手动安装即可。
-- **免安装运行**　想先试用，或没有管理员权限时，可以直接运行 AppImage。
+## Linux features
 
-## 下载与安装
+- **System tray.** Click the tray icon to bring back a hidden or minimized window. You can also quit the app from the tray menu.
+- **Consistent window controls.** The welcome screen and main window share the same title bar. The maximize button switches to restore when the window is maximized, and the controls hide in full screen.
+- **Built-in runtime.** The app includes its own copy of Node.js. No separate installation or changes to your system’s Node.js version are needed.
+- **Update checks.** Choose **Check for Updates…** from the app menu to find the latest package for your CPU architecture and installation format. Download and install the update manually.
+- **Portable AppImage.** Try DeepSeek Harness without installing it or using administrator privileges.
 
-打开 [发布页](https://github.com/LeiSteins/dsh-linux-build/releases)，在 **Assets** 中选择与你的电脑匹配的文件。Intel 或 AMD 的 64 位电脑选 `amd64`，64 位 ARM 设备选 `arm64`。
+## Download and install
 
-在下载目录打开终端，将示例中的 `文件名.deb` 等替换为下载文件的完整名称。
+Open [Releases](https://github.com/LeiSteins/dsh-linux-build/releases) and look under **Assets**. Choose `amd64` for 64-bit Intel or AMD computers, or `arm64` for 64-bit ARM devices.
 
-| 系统或使用方式 | 格式 | 安装或运行 |
+Open a terminal in your download directory. Replace the example filename in the command below with the full name of your download.
+
+| Distribution or use | Format | Install or run |
 | --- | --- | --- |
-| Debian、Ubuntu | DEB | `sudo apt install ./文件名.deb` |
-| Fedora | RPM | `sudo dnf install ./文件名.rpm` |
-| Arch Linux | Arch 包 | `sudo pacman -U ./文件名.pkg.tar.zst` |
-| 便携运行 | AppImage | `chmod +x ./文件名.AppImage && ./文件名.AppImage` |
+| Debian, Ubuntu | DEB | `sudo apt install ./filename.deb` |
+| Fedora | RPM | `sudo dnf install ./filename.rpm` |
+| Arch Linux | Arch package | `sudo pacman -U ./filename.pkg.tar.zst` |
+| Portable | AppImage | `chmod +x ./filename.AppImage && ./filename.AppImage` |
 
-安装后，在应用菜单中搜索 **DeepSeek Harness** 即可启动。社区安装包未签名，可使用发布页中的 `SHA256SUMS` 校验下载文件。
+After installation, search for **DeepSeek Harness** in your desktop’s application menu. The community packages are unsigned. You can verify your download against the `SHA256SUMS` file on the release page.
 
 <details>
-<summary>更新时如何使用下载镜像？</summary>
+<summary>How do I use a download mirror for updates?</summary>
 
-完全退出应用，然后在终端运行以下命令。使用 AppImage 时，将 `dsh-linux` 换成 AppImage 文件路径。
+Quit the app completely, then run the following command in a terminal. If you use the AppImage, replace `dsh-linux` with the path to your AppImage.
 
 ```sh
 DSH_LINUX_UPDATE_MIRROR=https://gh-proxy.org/ dsh-linux
@@ -49,8 +53,8 @@ DSH_LINUX_UPDATE_MIRROR=https://gh-proxy.org/ dsh-linux
 
 </details>
 
-## 致谢
+## Acknowledgments
 
-感谢 [DeepSeek](https://github.com/deepseek-ai/deepseek-harness) 开源 DeepSeek Harness，感谢 [LINUX DO 社区](https://linux.do/) 的支持。
+Thanks to [DeepSeek](https://github.com/deepseek-ai/deepseek-harness) for open-sourcing DeepSeek Harness and to the [LINUX DO community](https://linux.do/) for its support.
 
-[构建指南](docs/build.md) · [MIT 许可证](LICENSE)
+[Build guide (Chinese)](docs/build.md) · [MIT license](LICENSE)
