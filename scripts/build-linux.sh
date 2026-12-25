@@ -52,6 +52,8 @@ trap 'rm -rf -- "$stage"' EXIT
 "$repo/scripts/prepare-linux.sh" --apply "$upstream" "$tag"
 
 pnpm install --frozen-lockfile
+caption_test=apps/desktop/tests/caption-controls.client.spec.ts
+if [[ ${upstream_version%%-*} == 0.4.0 ]]; then caption_test=apps/desktop/tests/linux-caption.client.spec.ts; fi
 pnpm exec vitest run \
   scripts/client-build-environment.client.spec.ts \
   apps/desktop/tests/desktop-build-paths.spec.ts \
@@ -65,7 +67,7 @@ pnpm exec vitest run \
   apps/desktop/tests/prepared-runtime-smoke.spec.ts \
   apps/desktop/tests/smoke-runtime.spec.ts \
   apps/desktop/tests/tray.spec.ts \
-  apps/desktop/tests/caption-controls.client.spec.ts \
+  "$caption_test" \
   apps/desktop/tests/preload-menu.client.spec.ts \
   apps/desktop/tests/preload-app.spec.ts \
   apps/desktop/tests/preload-platform.client.spec.ts \

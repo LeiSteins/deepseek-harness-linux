@@ -1,0 +1,99 @@
+diff --git a/apps/desktop/scripts/prepare-runtime.ts b/apps/desktop/scripts/prepare-runtime.ts
+index 9cf3b050..6cb52686 100644
+--- a/apps/desktop/scripts/prepare-runtime.ts
++++ b/apps/desktop/scripts/prepare-runtime.ts
+@@ -7,6 +7,7 @@ import { join } from 'node:path'
+ import { parseArgs } from 'node:util'
+ import { downloadArtifact } from '@electron/get'
+ import extractZip from 'extract-zip'
++import { lt } from 'semver'
+ import { readPrimaryRuntime } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
+ import { desktopTargetPlatform, preparedElectronExecutable, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
+ import { packagingStep } from './packaging-step.mjs'
+@@ -22,7 +23,9 @@ type DesktopTarget = ReturnType<typeof desktopTargetPlatform>
+ /** Extract Electron and return its Node version when it runs the Desktop Host. */
+ async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string | undefined> {
+   const require = createRequire(import.meta.url)
+-  const { version } = require('electron/package.json') as { version: string }
++  const { version: upstreamVersion } = require('electron/package.json') as { version: string }
++  // Chromium 156 forwards the Wayland activation token from the system tray.
++  const version = platform === 'linux' && lt(upstreamVersion, '45.5.0') ? '45.5.0' : upstreamVersion
+   const archive = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'download:electron',
+     () => downloadArtifact({ version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads }))
+   rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
+diff --git a/apps/desktop/src/tray.ts b/apps/desktop/src/tray.ts
+index 9de54cc0..3f3c98a3 100644
+--- a/apps/desktop/src/tray.ts
++++ b/apps/desktop/src/tray.ts
+@@ -20,7 +20,9 @@ export class DesktopTray {
+ 
+   /** @param options - Icon path, locale reader, and the open and quit actions. */
+   constructor(private readonly options: DesktopTrayOptions) {
+-    const tray = new Tray(nativeImage.createFromPath(options.iconPath))
++    const icon = nativeImage.createFromPath(options.iconPath)
++    // Keep the Linux status notifier pixmap small while retaining enough detail for HiDPI panels.
++    const tray = new Tray(process.platform === 'linux' ? icon.resize({ width: 64 }) : icon)
+     this.tray = tray
+     tray.on('click', () => { options.open() })
+     this.relabel()
+diff --git a/apps/desktop/tests/tray.spec.ts b/apps/desktop/tests/tray.spec.ts
+index 11c3a488..7afd8dbd 100644
+--- a/apps/desktop/tests/tray.spec.ts
++++ b/apps/desktop/tests/tray.spec.ts
+@@ -13,9 +13,10 @@ const native = await vi.hoisted(async () => {
+     constructor(readonly image: unknown) { super(); trays.push(this) }
+   }
+   const menus: MenuItemConstructorOptions[][] = []
++  const resize = vi.fn(({ width }: { width: number }) => ({ width }))
+   return {
+-    trays, FakeTray, menus,
+-    createFromPath: vi.fn((path: string) => ({ path })),
++    trays, FakeTray, menus, resize,
++    createFromPath: vi.fn((path: string) => ({ path, resize })),
+     buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => { menus.push(template); return { template } }),
+   }
+ })
+@@ -25,13 +26,13 @@ vi.mock('electron', () => ({
+   Menu: { buildFromTemplate: native.buildFromTemplate },
+ }))
+ 
+-afterEach(() => { native.trays.length = 0; native.menus.length = 0; vi.clearAllMocks() })
++afterEach(() => { native.trays.length = 0; native.menus.length = 0; vi.clearAllMocks(); vi.unstubAllGlobals() })
+ 
+-function setup(locale = 'en') {
+-  let current = resolveDesktopLocale(locale)
++function setup(iconPath = 'C:/app/resources/tray.ico') {
++  let current = resolveDesktopLocale('en')
+   const open = vi.fn()
+   const quit = vi.fn()
+-  const tray = new DesktopTray({ iconPath: 'C:/app/resources/tray.ico', locale: () => current, open, quit })
++  const tray = new DesktopTray({ iconPath, locale: () => current, open, quit })
+   return { tray, open, quit, native: native.trays[0]!, setLocale: (next: string) => { current = resolveDesktopLocale(next) } }
+ }
+ 
+@@ -40,14 +41,24 @@ function labels(menu: MenuItemConstructorOptions[]): (string | undefined)[] {
+ }
+ 
+ it('shows the application icon with its name as the tooltip and an Open / Quit menu', () => {
++  vi.stubGlobal('process', { ...process, platform: 'win32' })
+   const f = setup()
+   expect(native.createFromPath).toHaveBeenCalledWith('C:/app/resources/tray.ico')
+-  expect(f.native.image).toEqual({ path: 'C:/app/resources/tray.ico' })
++  expect(f.native.image).toEqual({ path: 'C:/app/resources/tray.ico', resize: native.resize })
++  expect(native.resize).not.toHaveBeenCalled()
+   expect(f.native.setToolTip).toHaveBeenCalledWith('DeepSeek Harness')
+   expect(labels(native.menus[0]!)).toEqual(['Open DeepSeek Harness', 'separator', 'Quit DeepSeek Harness'])
+   expect(f.native.setContextMenu).toHaveBeenCalledWith({ template: native.menus[0] })
+ })
+ 
++it('resizes the Linux application PNG for the status notifier', () => {
++  vi.stubGlobal('process', { ...process, platform: 'linux' })
++  const f = setup('/opt/dsh-linux/resources/icon.png')
++  expect(native.createFromPath).toHaveBeenCalledWith('/opt/dsh-linux/resources/icon.png')
++  expect(native.resize).toHaveBeenCalledExactlyOnceWith({ width: 64 })
++  expect(f.native.image).toEqual({ width: 64 })
++})
++
+ it('opens the window on a single click and routes menu entries to the open and quit actions', () => {
+   const f = setup()
+   f.native.emit('click')

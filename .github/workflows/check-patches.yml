@@ -24,6 +24,7 @@ jobs:
           - dsh-v0.3.0-alpha.1
           - dsh-v0.3.0-rc.1
           - dsh-v0.3.0-rc.2
+          - dsh-v0.4.0-alpha.1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

@@ -1,0 +1,464 @@
+diff --git a/apps/desktop/scripts/desktop-build-paths.d.mts b/apps/desktop/scripts/desktop-build-paths.d.mts
+index 1239dab1..f8a7f7b1 100644
+--- a/apps/desktop/scripts/desktop-build-paths.d.mts
++++ b/apps/desktop/scripts/desktop-build-paths.d.mts
+@@ -1,7 +1,7 @@
+ import type { DesktopAutoUpdateTarget } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
+ 
+ /** Targets supported by the local packaging pipeline. */
+-export type DesktopBuildTarget = DesktopAutoUpdateTarget | 'linux-x64'
++export type DesktopBuildTarget = DesktopAutoUpdateTarget | 'linux-x64' | 'linux-arm64'
+ 
+ /** Mutable target directories plus shared download and package caches. */
+ export interface DesktopTargetBuildPaths {
+@@ -48,7 +48,7 @@ export function desktopTargetBuildPaths(target: DesktopBuildTarget, environment?
+  * @returns Platform and architecture of the prepared payload.
+  */
+ export function desktopTargetPlatform<T extends DesktopBuildTarget>(target: T): {
+-  readonly platform: T extends 'linux-x64' ? 'linux' : T extends 'win-x64' | 'win-arm64' ? 'win32' : 'darwin'
++  readonly platform: T extends 'linux-x64' | 'linux-arm64' ? 'linux' : T extends 'win-x64' | 'win-arm64' ? 'win32' : 'darwin'
+   readonly arch: T extends `${string}-${infer Arch}` ? Arch : never
+ }
+ 
+diff --git a/apps/desktop/scripts/desktop-build-paths.mjs b/apps/desktop/scripts/desktop-build-paths.mjs
+index e5651e18..50da77e8 100644
+--- a/apps/desktop/scripts/desktop-build-paths.mjs
++++ b/apps/desktop/scripts/desktop-build-paths.mjs
+@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path'
+ const APP_ROOT = resolve(import.meta.dirname, '..')
+ const BUILD_ROOT = join(APP_ROOT, '.desktop-build')
+ const TARGETS = /** @type {const} */ ({
++  'linux-arm64': { platform: 'linux', arch: 'arm64' },
+   'linux-x64': { platform: 'linux', arch: 'x64' },
+   'mac-arm64': { platform: 'darwin', arch: 'arm64' },
+   'mac-x64': { platform: 'darwin', arch: 'x64' },
+@@ -17,7 +18,7 @@ const TARGETS = /** @type {const} */ ({
+  * @param {NodeJS.ProcessEnv} env - Packaging environment.
+  * @param {NodeJS.Platform} hostPlatform - Build-host platform used when no target override exists.
+  * @param {string} hostArch - Build-host architecture used when no target override exists.
+- * @returns {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64'} Supported Desktop target name.
++ * @returns {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64' | 'linux-arm64'} Supported Desktop target name.
+  */
+ export function resolveDesktopBuildTarget(
+   env = process.env,
+@@ -29,7 +30,7 @@ export function resolveDesktopBuildTarget(
+   const os = platform === 'darwin' ? 'mac' : platform === 'win32' || platform === 'win' ? 'win' : platform
+   const target = `${os}-${arch}`
+   assertSupportedTarget(target)
+-  return /** @type {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64'} */ (target)
++  return /** @type {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64' | 'linux-arm64'} */ (target)
+ }
+ 
+ function assertSupportedTarget(target) {
+@@ -40,7 +41,7 @@ function assertSupportedTarget(target) {
+ 
+ /**
+  * Return the mutable preparation and artifact directories owned by one release target.
+- * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64'} target - Supported Desktop target name.
++ * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64' | 'linux-arm64'} target - Supported Desktop target name.
+  * @param {NodeJS.ProcessEnv} environment - Packaging environment with an optional absolute cache directory.
+  * @returns {{ root: string, artifacts: string, unsignedArtifacts: string, unnotarizedArtifacts: string, runtime: string, packageSet: string, dsh: string, dshPnpm: string, electron: string, packedDsh: string, packedVendor: string, packedLandlock: string, downloads: string, pnpmStore: string }} Target paths plus shared download and package caches.
+  */
+@@ -72,7 +73,7 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
+ 
+ /**
+  * Return the platform and architecture of the payload one release target prepares.
+- * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64'} target - Supported Desktop target name.
++ * @param {'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64' | 'linux-arm64'} target - Supported Desktop target name.
+  * @returns {{ platform: 'darwin' | 'win32' | 'linux', arch: 'arm64' | 'x64' }} Platform and architecture of the prepared payload.
+  */
+ export function desktopTargetPlatform(target) {
+@@ -103,7 +104,7 @@ export function preparedElectronExecutable(directory, platform) {
+ export function unpackedDesktopPaths(artifacts, target) {
+   assertSupportedTarget(target)
+   const directories = {
+-    'win-x64': 'win-unpacked', 'win-arm64': 'win-arm64-unpacked', 'linux-x64': 'linux-unpacked',
++    'win-x64': 'win-unpacked', 'win-arm64': 'win-arm64-unpacked', 'linux-x64': 'linux-unpacked', 'linux-arm64': 'linux-arm64-unpacked',
+     'mac-x64': 'mac', 'mac-arm64': 'mac-arm64',
+   }
+   const directory = join(artifacts, directories[target])
+diff --git a/apps/desktop/scripts/package-target.ts b/apps/desktop/scripts/package-target.ts
+index 730022c4..683e74e0 100644
+--- a/apps/desktop/scripts/package-target.ts
++++ b/apps/desktop/scripts/package-target.ts
+@@ -49,18 +49,18 @@ const DESKTOP_UPLOAD_CREDENTIAL_ENV_NAMES = new Set([
+ const AUTOMATIC_BUILD_VERSION = 'auto'
+ 
+ /** Fixed platform and architecture identifiers exposed by package scripts. */
+-export type DesktopPackageTargetName = DesktopBuildTarget
++export type DesktopPackageTargetName = Exclude<DesktopBuildTarget, 'linux-arm64'>
+ 
+ /** One supported release target and its electron-builder selectors. */
+ export interface DesktopPackageTarget {
+-  readonly name: DesktopBuildTarget
++  readonly name: DesktopPackageTargetName
+   readonly platform: 'darwin' | 'win32' | 'linux'
+   readonly arch: 'arm64' | 'x64'
+   readonly builderPlatform: '--mac' | '--win' | '--linux'
+   readonly builderArch: '--arm64' | '--x64'
+ }
+ 
+-const TARGETS: Record<DesktopBuildTarget, DesktopPackageTarget> = {
++const TARGETS: Record<DesktopPackageTargetName, DesktopPackageTarget> = {
+   'linux-x64': { name: 'linux-x64', platform: 'linux', arch: 'x64', builderPlatform: '--linux', builderArch: '--x64' },
+   'mac-arm64': {
+     name: 'mac-arm64',
+@@ -131,7 +131,7 @@ export function withoutDesktopUploadCredentials(environment: NodeJS.ProcessEnv):
+     .filter(([name]) => !DESKTOP_UPLOAD_CREDENTIAL_ENV_NAMES.has(name)))
+ }
+ 
+-function isTargetName(value: string): value is DesktopBuildTarget {
++function isTargetName(value: string): value is DesktopPackageTargetName {
+   return Object.hasOwn(TARGETS, value)
+ }
+ 
+@@ -216,7 +216,7 @@ interface DesktopPackageInvocation {
+   readonly requestedBuildVersion: string | undefined
+ }
+ 
+-function hostTargetName(platform: NodeJS.Platform, arch: string): DesktopBuildTarget {
++function hostTargetName(platform: NodeJS.Platform, arch: string): DesktopPackageTargetName {
+   const name = `${platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : platform}-${arch}`
+   if (!isTargetName(name)) throw new Error(`desktop package: unsupported build host ${platform}-${arch}`)
+   return name
+diff --git a/apps/desktop/scripts/prepare-cli.ts b/apps/desktop/scripts/prepare-cli.ts
+index ad60996b..5e78ecf5 100644
+--- a/apps/desktop/scripts/prepare-cli.ts
++++ b/apps/desktop/scripts/prepare-cli.ts
+@@ -12,6 +12,6 @@ export function prepareDesktopCli(destination: string, platform: 'darwin' | 'win
+   const name = platform === 'win32' ? 'dsh.cmd' : 'dsh'
+   const command = join(destination, 'bin', name)
+   mkdirSync(join(destination, 'bin'), { recursive: true })
+-  copyFileSync(join(import.meta.dirname, '..', 'cli', name), command)
++  copyFileSync(join(import.meta.dirname, '..', 'cli', platform === 'linux' ? 'dsh-linux' : name), command)
+   if (platform !== 'win32') chmodSync(command, 0o755)
+ }
+diff --git a/apps/desktop/scripts/prepare-dsh.ts b/apps/desktop/scripts/prepare-dsh.ts
+index ab38e47a..667e60f2 100644
+--- a/apps/desktop/scripts/prepare-dsh.ts
++++ b/apps/desktop/scripts/prepare-dsh.ts
+@@ -151,8 +151,7 @@ async function main(): Promise<void> {
+     )
+     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:install', () => runPnpm(['install', '--prod', '--frozen-lockfile', '--trust-lockfile']))
+     const packageSet = readDesktopCorePackageSet(BUILD_ROOT, release.version)
+-    const targetName = resolveDesktopBuildTarget()
+-    const target = desktopTargetPlatform(targetName)
++    const target = desktopTargetPlatform(resolveDesktopBuildTarget())
+     const modules = join(BUILD_ROOT, 'node_modules')
+     const officeManifest = JSON.parse(readFileSync(join(modules, '@deepseek-ai/libreoffice-kit/package.json'), 'utf8'))
+     const officeEngine = selectOfficeEngine(officeManifest, target)
+@@ -162,13 +161,6 @@ async function main(): Promise<void> {
+         recursive: true, dereference: true,
+         filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
+       })
+-      if (targetName === 'linux-x64') {
+-        await downloadRuntimeNpmPackage({
+-          name: '@janhapke/sharp-electron', version: '0.35.4-electron.1',
+-          url: 'https://registry.npmjs.org/@janhapke/sharp-electron/-/sharp-electron-0.35.4-electron.1.tgz',
+-          integrity: 'sha512-a8G1T2Cs+SND8Be61gJspHNoUXXVQujbfnHr1+a6IxsPgDNSId58LjiL+HMPg0pCxyMY7aC8U/INRWRp7G7RXQ==',
+-        }, join(DSH_OUTPUT_ROOT, 'node_modules', 'sharp'), BUILD_PATHS.downloads)
+-      }
+     })
+     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({
+       name: '@deepseek-ai/dsh-desktop-runtime', private: true, version: release.version, type: 'module',
+diff --git a/apps/desktop/scripts/prepare-runtime.ts b/apps/desktop/scripts/prepare-runtime.ts
+index ca6fc083..9cf3b050 100644
+--- a/apps/desktop/scripts/prepare-runtime.ts
++++ b/apps/desktop/scripts/prepare-runtime.ts
+@@ -19,14 +19,15 @@ const RUNTIME_ROOT = BUILD_PATHS.runtime
+ 
+ type DesktopTarget = ReturnType<typeof desktopTargetPlatform>
+ 
+-/** Extract the target Electron distribution and return its embedded Node version. */
+-async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string> {
++/** Extract Electron and return its Node version when it runs the Desktop Host. */
++async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string | undefined> {
+   const require = createRequire(import.meta.url)
+   const { version } = require('electron/package.json') as { version: string }
+   const archive = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'download:electron',
+     () => downloadArtifact({ version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads }))
+   rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
+   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'extract:electron', () => extractZip(archive, { dir: BUILD_PATHS.electron }))
++  if (platform === 'linux') return undefined
+   const executable = preparedElectronExecutable(BUILD_PATHS.electron, platform)
+   // A Windows host may not run the target CPU. The workspace Electron is the same release and embeds the same Node.
+   const probe = platform === 'win32' ? require('electron') as string : executable
+@@ -57,17 +58,19 @@ async function main(): Promise<void> {
+   mkdirSync(RUNTIME_ROOT, { recursive: true })
+   const preparePrimary = () => packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:primary-runtime',
+     () => preparePrimaryRuntime({ deferSmoke: values['defer-primary-runtime-smoke'] }))
+-  let nodeVersion: string
++  let electronNodeVersion: string | undefined
+   if (target.platform === 'win32') {
+     const [electron, primary] = await Promise.allSettled([prepareElectron(target), preparePrimary()])
+     if (electron.status === 'rejected') throw electron.reason
+     if (primary.status === 'rejected') throw primary.reason
+-    nodeVersion = electron.value
++    electronNodeVersion = electron.value
+   } else {
+-    nodeVersion = await prepareElectron(target)
++    electronNodeVersion = await prepareElectron(target)
+     await preparePrimary()
+   }
+-  const { pnpm } = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
++  const { pnpm, node } = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
++  const nodeVersion = electronNodeVersion ?? node
++  if (nodeVersion === undefined) throw new Error('desktop runtime: primary-runtime manifest has no Node.js version')
+   if (pnpm === undefined) throw new Error('desktop runtime: primary-runtime manifest has no pnpm version')
+   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli(target) })
+   writeFileSync(join(RUNTIME_ROOT, 'versions.json'), `${JSON.stringify({
+diff --git a/apps/desktop/scripts/retain-desktop-ci.ts b/apps/desktop/scripts/retain-desktop-ci.ts
+index c504b81e..1fab007f 100644
+--- a/apps/desktop/scripts/retain-desktop-ci.ts
++++ b/apps/desktop/scripts/retain-desktop-ci.ts
+@@ -19,13 +19,19 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
+   return value
+ }
+ 
++function resolveDesktopRetentionTarget(env: NodeJS.ProcessEnv) {
++  const target = resolveDesktopBuildTarget(env)
++  if (target === 'linux-arm64') throw new Error(`desktop retention: unsupported target ${target}`)
++  return target
++}
++
+ /**
+  * Resolve the original machine's unique label before expensive packaging work.
+  * @param env Machine identity, target and administrator-owned runner mapping.
+  * @returns The exact label used by the later GitHub archival job.
+  */
+ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
+-  const target = resolveDesktopBuildTarget(env)
++  const target = resolveDesktopRetentionTarget(env)
+   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
+   const route = routes[required(env, 'RUNNER_NAME')]
+   if (!route || !route.target.includes(target)
+@@ -42,7 +48,7 @@ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
+  * @returns Retained directory, including explicitly qualified debugging packages.
+  */
+ export async function retainDesktopCi(env: NodeJS.ProcessEnv, appRoot = resolve(import.meta.dirname, '..')): Promise<string> {
+-  const target = resolveDesktopBuildTarget(env)
++  const target = resolveDesktopRetentionTarget(env)
+   const runnerLabel = resolveDesktopRetentionRunner(env)
+   const windows = target.startsWith('win-')
+   const linux = target === 'linux-x64'
+diff --git a/apps/desktop/scripts/runtime-file-policy.ts b/apps/desktop/scripts/runtime-file-policy.ts
+index 6eaaebe5..76f7a044 100644
+--- a/apps/desktop/scripts/runtime-file-policy.ts
++++ b/apps/desktop/scripts/runtime-file-policy.ts
+@@ -23,9 +23,6 @@ export function desktopRuntimeFileExclusion(
+   const packageParts = parts.slice(parts.lastIndexOf('node_modules') + 1)
+   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
+   const name = packageParts.slice(0, nameParts).join('/')
+-  if (target.platform === 'linux' && target.arch === 'x64' && ['sharp', '@img/sharp-linux-x64', '@img/sharp-libvips-linux-x64'].includes(name)) {
+-    return 'replaced by the Linux Electron sharp distribution'
+-  }
+   const entry = packageParts.slice(nameParts).join('/')
+   if (name === '@deepseek-ai/dsh-cua-macos' && entry.startsWith('native/bin/')) {
+     const platform = packageParts[nameParts + 2]
+diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
+index 5d5d267f..4ffa06bd 100644
+--- a/apps/desktop/src/main.ts
++++ b/apps/desktop/src/main.ts
+@@ -235,13 +235,16 @@ interface RuntimeResources {
+ 
+ function runtimeResources(): RuntimeResources {
+   const development = !app.isPackaged
+-  const node = process.execPath
++  const linuxPackage = !development && process.platform === 'linux'
++  const node = linuxPackage
++    ? join(process.resourcesPath, 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node')
++    : process.execPath
+   const nodeBin = development ? join(app.getAppPath(), 'scripts', 'node-bin') : join(process.resourcesPath, 'runtime', 'bin')
+   const pnpm = (development ? process.env.DSH_DESKTOP_PNPM_ENTRY : undefined)
+     ?? (development ? join(app.getAppPath(), 'node_modules', 'pnpm', 'bin', 'pnpm.mjs')
+       : join(process.resourcesPath, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))
+   const dsh = (development ? process.env.DSH_DESKTOP_DSH_DIR : undefined)
+-    ?? (development ? join(app.getAppPath(), '.desktop-build', 'development', 'project') : join(app.getAppPath(), 'dsh'))
++    ?? (development ? join(app.getAppPath(), '.desktop-build', 'development', 'project') : join(linuxPackage ? process.resourcesPath : app.getAppPath(), 'dsh'))
+   const nativeRoot = development ? app.getAppPath() : join(process.resourcesPath, 'app.asar.unpacked')
+   const frameReceiverPath = join(nativeRoot, 'lib', 'native', `${process.platform}-${process.arch}`, 'frame-forwarding.node')
+   return { node, nodeBin, pnpm, dsh, frameReceiverPath }
+diff --git a/apps/desktop/tests/desktop-build-paths.spec.ts b/apps/desktop/tests/desktop-build-paths.spec.ts
+index 94402da4..de13033e 100644
+--- a/apps/desktop/tests/desktop-build-paths.spec.ts
++++ b/apps/desktop/tests/desktop-build-paths.spec.ts
+@@ -78,6 +78,10 @@ describe('desktop build paths', () => {
+       .toContain(join('targets', 'win-arm64', 'runtime', 'primary-runtime'))
+     expect(developmentRuntimeDirectory({ DSH_DESKTOP_TARGET_ARCH: 'x64' }, 'win32', 'arm64'))
+       .toContain(join('targets', 'win-x64', 'runtime', 'primary-runtime'))
++    expect(developmentRuntimeDirectory({}, 'linux', 'x64'))
++      .toContain(join('targets', 'linux-x64', 'runtime', 'primary-runtime'))
++    expect(developmentRuntimeDirectory({}, 'linux', 'arm64'))
++      .toContain(join('targets', 'linux-arm64', 'runtime', 'primary-runtime'))
+   })
+ 
+   it('locates the unpacked Windows ARM64 executable and resources', () => {
+@@ -101,7 +105,8 @@ describe('desktop build paths', () => {
+     expect(desktopTargetPlatform('mac-x64')).toEqual({ platform: 'darwin', arch: 'x64' })
+     expect(desktopTargetPlatform('win-x64')).toEqual({ platform: 'win32', arch: 'x64' })
+     expect(desktopTargetPlatform('win-arm64')).toEqual({ platform: 'win32', arch: 'arm64' })
+-    expect(() => desktopTargetPlatform('linux-arm64' as 'mac-x64')).toThrow(/unsupported target/u)
++    expect(desktopTargetPlatform('linux-x64')).toEqual({ platform: 'linux', arch: 'x64' })
++    expect(desktopTargetPlatform('linux-arm64')).toEqual({ platform: 'linux', arch: 'arm64' })
+   })
+ 
+   it('resolves environment overrides and rejects unsupported targets', () => {
+@@ -111,7 +116,8 @@ describe('desktop build paths', () => {
+     }, 'darwin', 'arm64')).toBe('mac-x64')
+     expect(resolveDesktopBuildTarget({}, 'win32', 'x64')).toBe('win-x64')
+     expect(resolveDesktopBuildTarget({}, 'linux', 'x64')).toBe('linux-x64')
+-    expect(desktopTargetPlatform('linux-x64')).toEqual({ platform: 'linux', arch: 'x64' })
+-    expect(() => desktopTargetBuildPaths('linux-arm64' as 'mac-x64')).toThrow(/unsupported target/u)
++    expect(resolveDesktopBuildTarget({}, 'linux', 'arm64')).toBe('linux-arm64')
++    expect(() => resolveDesktopBuildTarget({}, 'linux', 'arm')).toThrow(/unsupported target/u)
++    expect(() => Reflect.apply(desktopTargetBuildPaths, undefined, ['linux-arm'])).toThrow(/unsupported target/u)
+   })
+ })
+diff --git a/apps/desktop/tests/fixtures/pnpm-smoke.mjs b/apps/desktop/tests/fixtures/pnpm-smoke.mjs
+index d1ee48d3..e6ef261d 100644
+--- a/apps/desktop/tests/fixtures/pnpm-smoke.mjs
++++ b/apps/desktop/tests/fixtures/pnpm-smoke.mjs
+@@ -13,7 +13,12 @@ import { delimiter, join } from 'node:path'
+  * @returns {Promise<void>} Resolves after execution and removal of the private installation.
+  */
+ export async function checkPnpm(resourcesRuntime) {
+-  assert.ok(process.versions.electron, 'Run the package-manager smoke with Electron Node mode')
++  if (process.platform === 'linux') {
++    assert.equal(process.execPath, join(resourcesRuntime, 'primary-runtime', 'dependencies', 'node', 'bin', 'node'))
++    assert.equal(process.versions.electron, undefined)
++  } else {
++    assert.ok(process.versions.electron, 'Run the package-manager smoke with Electron Node mode')
++  }
+   assert.equal(existsSync(join(resourcesRuntime, 'pnpm')), false, 'Desktop must ship only primary-runtime pnpm')
+   const primary = join(resourcesRuntime, 'primary-runtime')
+   const pnpm = join(primary, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')
+diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
+index 9834dd9c..de491e9f 100644
+--- a/apps/desktop/tests/main-startup.spec.ts
++++ b/apps/desktop/tests/main-startup.spec.ts
+@@ -544,21 +544,19 @@ afterEach(async () => {
+ })
+ 
+ describe('desktop main startup', () => {
+-  it('starts the packaged Linux Host with Electron Node mode and the archived dsh directory', async () => {
+-    vi.stubGlobal('process', { ...process, platform: 'linux' })
+-    harness.app.isPackaged = true
+-    await readyForUpdate()
+-    expect(harness.hosts[0]).toMatchObject({
+-      node: process.execPath,
+-      runtime: join('desktop-test-app', 'dsh'),
+-    })
+-  })
+-
+-  it.each([true, false])('selects the package manager before Host startup (packaged=%s)', async (packaged) => {
++  it.each([
++    { platform: 'win32', packaged: true }, { platform: 'win32', packaged: false },
++    { platform: 'linux', packaged: true }, { platform: 'linux', packaged: false },
++  ] as const)('selects the Host runtime on $platform (packaged=$packaged)', async ({ platform, packaged }) => {
++    vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
+     harness.app.isPackaged = packaged
+     await readyForUpdate()
+     const host = harness.hosts[0]!
+-    expect(host.node).toBe(process.execPath)
++    const linuxPackage = packaged && platform === 'linux'
++    expect(host.node).toBe(linuxPackage
++      ? join('desktop-test-resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node')
++      : process.execPath)
++    if (linuxPackage) expect(host.runtime).toBe(join('desktop-test-resources', 'dsh'))
+     expect(host.options.primaryRuntime).toBe(packaged
+       ? join('desktop-test-resources', 'runtime', 'primary-runtime') : 'test-primary-runtime')
+     expect(host.options.packageManager).toMatchObject({
+diff --git a/apps/desktop/tests/prepare-package-set.spec.ts b/apps/desktop/tests/prepare-package-set.spec.ts
+index 28dcf6dd..a75df9ad 100644
+--- a/apps/desktop/tests/prepare-package-set.spec.ts
++++ b/apps/desktop/tests/prepare-package-set.spec.ts
+@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
+ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ import { DESKTOP_HOST_RUNTIME_FILES, DESKTOP_PACKAGES_DIR } from '../src/core-package-set.ts'
++import { desktopTargetPlatform } from '../scripts/desktop-build-paths.mjs'
+ import {
+   assertDesktopHostPackageFiles,
+   prepareDesktopPackageSet,
+@@ -114,9 +115,9 @@ const targetManifests = () => new Map<string, PackedDesktopPackage>([
+ ])
+ 
+ it.each([
+-  ['darwin', 'arm64', true], ['darwin', 'x64', true], ['win32', 'x64', false],
+-] as const)('selects the CUA native tarball for target %s/%s independently of the host', (platform, arch, included) => {
+-  const selected = selectDesktopPackageClosure(targetManifests(), { platform, arch }).map(entry => entry.manifest.name)
++  ['mac-arm64', true], ['mac-x64', true], ['win-x64', false], ['linux-x64', false], ['linux-arm64', false],
++] as const)('selects the CUA native tarball for target %s independently of the host', (target, included) => {
++  const selected = selectDesktopPackageClosure(targetManifests(), desktopTargetPlatform(target)).map(entry => entry.manifest.name)
+   expect(selected.includes(macProvider)).toBe(included)
+   expect(selected).toContain('@deepseek-ai/dsh-cua')
+   expect(selected).toContain(webBundle)
+diff --git a/apps/desktop/tests/runtime-file-policy.spec.ts b/apps/desktop/tests/runtime-file-policy.spec.ts
+index 99e6778f..21b057c9 100644
+--- a/apps/desktop/tests/runtime-file-policy.spec.ts
++++ b/apps/desktop/tests/runtime-file-policy.spec.ts
+@@ -8,8 +8,8 @@ import { runtimeFixture } from './runtime-fixture.ts'
+ 
+ const windows = { platform: 'win32' as const, arch: 'x64' }
+ 
+-it.each(['sharp', '@img/sharp-linux-x64', 'plugin/node_modules/@img/sharp-libvips-linux-x64'])('replaces %s only in the Linux x64 payload', (path) => {
+-  expect(desktopRuntimeFileExclusion(path, { platform: 'linux', arch: 'x64' }, 'linux-x64-glibc')).toBeDefined()
++it.each(['sharp', '@img/sharp-linux-x64', 'plugin/node_modules/@img/sharp-libvips-linux-x64'])('keeps %s for the standalone Linux Node runtime', (path) => {
++  expect(desktopRuntimeFileExclusion(path, { platform: 'linux', arch: 'x64' }, 'linux-x64-glibc')).toBeUndefined()
+   expect(desktopRuntimeFileExclusion(path, windows, 'win32-x64')).toBeUndefined()
+ })
+ 
+diff --git a/apps/desktop/tests/runtime-preparation.spec.ts b/apps/desktop/tests/runtime-preparation.spec.ts
+index f7332ec2..3a3be500 100644
+--- a/apps/desktop/tests/runtime-preparation.spec.ts
++++ b/apps/desktop/tests/runtime-preparation.spec.ts
+@@ -9,12 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+ 
+ const state = vi.hoisted(() => ({
+   root: '',
+-  target: 'mac-arm64' as 'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64',
++  target: 'mac-arm64' as 'mac-arm64' | 'mac-x64' | 'win-x64' | 'win-arm64' | 'linux-x64' | 'linux-arm64',
+   pnpm: '11.7.0' as string | undefined,
+   failure: undefined as 'electron' | 'primary' | 'cli' | undefined,
+   preparePrimary: vi.fn(),
+   extractElectron: vi.fn(),
+   commandLink: vi.fn(),
++  execFile: vi.fn((file: string) => file === '/usr/libexec/PlistBuddy' ? '12.0\n' : '24.18.1\n'),
+ }))
+ vi.mock('../scripts/desktop-build-paths.mjs', async importOriginal => ({
+   ...await importOriginal<typeof import('../scripts/desktop-build-paths.mjs')>(),
+@@ -27,7 +28,7 @@ vi.mock('@electron/get', () => ({ downloadArtifact: async () => 'electron.zip' }
+ vi.mock('extract-zip', () => ({ default: state.extractElectron }))
+ vi.mock('node:child_process', async importOriginal => ({
+   ...await importOriginal<typeof import('node:child_process')>(),
+-  execFileSync: (file: string) => file === '/usr/libexec/PlistBuddy' ? '12.0\n' : '24.18.1\n',
++  execFileSync: state.execFile,
+ }))
+ vi.mock('../scripts/prepare-command-link.ts', () => ({ prepareCommandLink: state.commandLink }))
+ // The compiled command manager is a build input; all source resource copies use real files.
+@@ -76,9 +77,10 @@ afterEach(async () => {
+   await rm(state.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+ })
+ 
+-it.each(['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64'] as const)('prepares %s with one pnpm distribution and its CLI resources', async (target) => {
++it.each(['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'] as const)('prepares %s with one pnpm distribution and its CLI resources', async (target) => {
+   state.target = target
+   const { platform, arch } = desktopTargetPlatform(target)
++  const linux = platform === 'linux'
+   const windows = platform === 'win32'
+   if (windows) process.argv.push('--defer-primary-runtime-smoke')
+   const runtime = join(state.root, 'runtime')
+@@ -91,10 +93,11 @@ it.each(['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64', 'linux-x64'] as const)(
+   expect(readFileSync(join(runtime, 'cli', 'command-manager.js'), 'utf8')).toBe('command manager fixture')
+   expect(existsSync(join(runtime, 'cli', 'command-path.ps1'))).toBe(true)
+   expect(JSON.parse(readFileSync(join(runtime, 'versions.json'), 'utf8'))).toEqual({
+-    schemaVersion: 1, node: '24.18.1', pnpm: '11.7.0',
++    schemaVersion: 1, node: linux ? '24.17.0' : '24.18.1', pnpm: '11.7.0',
+   })
+   expect(state.preparePrimary).toHaveBeenCalledWith({ deferSmoke: windows })
+-  if (!target.startsWith('mac-')) expect(state.commandLink).not.toHaveBeenCalled()
++  if (linux) expect(state.execFile).not.toHaveBeenCalled()
++  if (windows || linux) expect(state.commandLink).not.toHaveBeenCalled()
+   else expect(state.commandLink).toHaveBeenCalledWith(join(runtime, 'cli'), arch, '12.0')
+ })
+ 

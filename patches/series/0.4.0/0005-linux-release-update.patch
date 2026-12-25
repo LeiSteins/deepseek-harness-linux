@@ -1,0 +1,516 @@
+diff --git a/apps/desktop/src/ipc.ts b/apps/desktop/src/ipc.ts
+index 0b62311a..6b92ce19 100644
+--- a/apps/desktop/src/ipc.ts
++++ b/apps/desktop/src/ipc.ts
+@@ -115,7 +115,7 @@ export interface DshDesktopProductApi {
+    */
+   readonly textures: SharedTextureClientExport
+   readonly updates: {
+-    readonly channels: DesktopChannelBridge
++    readonly channels?: DesktopChannelBridge
+     status(): Promise<DesktopUpdatePresentation>
+     open(): Promise<void>
+     subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void
+diff --git a/apps/desktop/src/locale.ts b/apps/desktop/src/locale.ts
+index 30842bf9..eda0f73b 100644
+--- a/apps/desktop/src/locale.ts
++++ b/apps/desktop/src/locale.ts
+@@ -185,6 +185,7 @@ export const en = {
+   updateTechnicalDetails: 'View technical details',
+   updateTitle: 'DeepSeek Harness Update',
+   updateAvailable: 'New version available: {version}',
++  linuxUpdateInstaller: 'Download and install {file}.',
+   updateDetail: 'Once the download is complete, you can install the update and restart the app.',
+   installAndRestart: 'Install and Restart',
+   later: 'Later',
+@@ -411,6 +412,7 @@ export const zh = {
+   updateTechnicalDetails: '查看技术详情',
+   updateTitle: 'DeepSeek Harness 更新',
+   updateAvailable: '发现新版本 {version}',
++  linuxUpdateInstaller: '请下载并安装 {file}。',
+   updateDetail: '下载完成后，可安装并重启应用。',
+   installAndRestart: '安装并重启',
+   later: '稍后',
+@@ -635,6 +637,7 @@ export const ja = {
+   updateTechnicalDetails: '技術的な詳細を表示',
+   updateTitle: 'DeepSeek Harness アップデート',
+   updateAvailable: '新しいバージョンがあります: {version}',
++  linuxUpdateInstaller: '{file} をダウンロードしてインストールしてください。',
+   updateDetail: 'ダウンロードが完了したら、アップデートをインストールしてアプリを再起動できます。',
+   installAndRestart: 'インストールして再起動',
+   later: '後で',
+@@ -859,6 +862,7 @@ export const es = {
+   updateTechnicalDetails: 'Ver detalles técnicos',
+   updateTitle: 'Actualización DeepSeek Harness',
+   updateAvailable: 'Nueva versión disponible: {version}',
++  linuxUpdateInstaller: 'Descarga e instala {file}.',
+   updateDetail: 'Una vez que se completa la descarga, puede instalar la actualización y reiniciar la aplicación.',
+   installAndRestart: 'Instalar y reiniciar',
+   later: 'Más tarde',
+@@ -1083,6 +1087,7 @@ export const fr = {
+   updateTechnicalDetails: 'Voir les détails techniques',
+   updateTitle: 'Mise à jour DeepSeek Harness',
+   updateAvailable: 'Nouvelle version disponible : {version}',
++  linuxUpdateInstaller: 'Téléchargez et installez {file}.',
+   updateDetail: "Une fois le téléchargement terminé, vous pouvez installer la mise à jour et redémarrer l'application.",
+   installAndRestart: 'Installer et redémarrer',
+   later: 'Plus tard',
+@@ -1307,6 +1312,7 @@ export const de = {
+   updateTechnicalDetails: 'Technische Details anzeigen',
+   updateTitle: 'DeepSeek Harness-Update',
+   updateAvailable: 'Neue Version verfügbar: {version}',
++  linuxUpdateInstaller: '{file} herunterladen und installieren.',
+   updateDetail: 'Sobald der Download abgeschlossen ist, können Sie das Update installieren und die App neu starten.',
+   installAndRestart: 'Installieren und neu starten',
+   later: 'Später',
+@@ -1501,6 +1507,7 @@ export const ru = {
+   updateCheckNetworkFailed: 'Не удалось проверить наличие обновлений. Проверьте подключение и повторите попытку.',
+   updateDownloadNetworkFailed: 'Не удалось загрузить обновление. Проверьте подключение и повторите попытку.',
+   updateInstallNetworkFailed: 'Не удалось установить обновление. Проверьте подключение и повторите попытку.',
++  linuxUpdateInstaller: 'Скачайте и установите {file}.',
+   unknownError: 'Неизвестная ошибка',
+   updateCheckTitle: 'Проверка обновлений',
+   updateCurrentDetail: 'Текущая версия: {version}',
+@@ -1755,6 +1762,7 @@ export const pt = {
+   updateTechnicalDetails: 'Ver detalhes técnicos',
+   updateTitle: 'DeepSeek Harness Atualização',
+   updateAvailable: 'Nova versão disponível: {version}',
++  linuxUpdateInstaller: 'Baixe e instale {file}.',
+   updateDetail: 'Assim que o download for concluído, você pode instalar a atualização e reiniciar o aplicativo.',
+   installAndRestart: 'Instalar e reiniciar',
+   later: 'Mais tarde',
+diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
+index dde7115e..04f1172d 100644
+--- a/apps/desktop/src/main.ts
++++ b/apps/desktop/src/main.ts
+@@ -18,6 +18,7 @@ import {
+   dialog,
+   ipcMain,
+   Menu,
++  net,
+   powerMonitor,
+   nativeImage,
+   nativeTheme,
+@@ -75,6 +76,7 @@ import { DesktopQuitConfirmation } from './quit-confirmation.ts'
+ import { hasLinuxTrayHost, hasLinuxTrayItem } from './linux-tray.ts'
+ import { DesktopTray } from './tray.ts'
+ import { DesktopBackgroundNotice } from './background-notice.ts'
++import { checkLinuxReleaseUpdate, type LinuxReleaseUpdate } from './linux-release-update.ts'
+ 
+ const linuxProductName = process.platform === 'linux' && app.isPackaged ? process.env.DSH_DESKTOP_LINUX_CLIENT_TITLE : undefined
+ let appImageWork = Promise.resolve()
+@@ -523,9 +525,15 @@ async function main(): Promise<void> {
+   }
+   // Copy comes from the same locale as the update prompts so the dialog
+   // chrome and its content never mix languages.
++  const linuxCommunityBuild = !development && process.platform === 'linux'
++    && typeof manifest === 'object' && manifest !== null
++    && 'dshDesktopAppId' in manifest && manifest.dshDesktopAppId === 'io.github.leisteins.dshlinux'
++  const communityUrl = 'https://github.com/LeiSteins/deepseek-harness-linux'
++  const communityCredit = () => locale.id === 'zh-CN' ? 'Linux 社区构建' : 'Linux community build'
+   const showAbout = async (): Promise<void> => {
+     await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
+-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
++      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() })
++        + (linuxCommunityBuild ? `\n\n${communityCredit()}\n${communityUrl}` : ''),
+       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
+   }
+   const commandManager = new DesktopCommandManager({
+@@ -772,15 +780,17 @@ async function main(): Promise<void> {
+   }
+ 
+   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
+-  const initialChannel = await channelSettings.load()
+-  let configVersion: DesktopUpdateConfigVersion = initialChannel.kind === 'ready' ? initialChannel.configVersion : '0'
+-  channelState = {
+-    channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
+-    unlocked: initialChannel.kind === 'ready' ? initialChannel.unlocked : false,
+-    changing: false,
+-    ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}),
++  const initialChannel = linuxCommunityBuild ? undefined : await channelSettings.load()
++  let configVersion: DesktopUpdateConfigVersion = initialChannel?.kind === 'ready' ? initialChannel.configVersion : '0'
++  if (initialChannel !== undefined) {
++    channelState = {
++      channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
++      unlocked: initialChannel.kind === 'ready' ? initialChannel.unlocked : false,
++      changing: false,
++      ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}),
++    }
+   }
+-  const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : 'stable'
++  const updateChannel = initialChannel?.kind === 'ready' ? initialChannel.channel : 'stable'
+   let cachedBundledDshVersion: string | undefined
+   const readBundledDshVersion = (): string =>
+     cachedBundledDshVersion ??= app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion()
+@@ -842,14 +852,14 @@ async function main(): Promise<void> {
+       }
+       return true
+     },
+-    undefined, undefined, undefined,
++    undefined, linuxCommunityBuild ? () => false : undefined, undefined,
+     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
+     updateChannel,
+     undefined,
+     () => ({ configVersion, unlocked: channelState?.unlocked ?? false, bundledDshVersion: readBundledDshVersion() }),
+   )
+ 
+-  if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
++  if (initialChannel?.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
+   const publishChannel = (state: DesktopChannelState): DesktopChannelState => {
+     channelState = state
+     for (const window of BrowserWindow.getAllWindows()) {
+@@ -1134,10 +1144,99 @@ async function main(): Promise<void> {
+     return configurationPrompt
+   }
+ 
++  const showLinuxUpdateResult = async (parent: BrowserWindow, result: LinuxReleaseUpdate): Promise<void> => {
++    const { messages } = locale
++    const version = formatDesktopMessage(messages.updateCurrentDetail, { version: app.getVersion() })
++    if (result.kind === 'current') {
++      await ordinaryMessageBox({ title: messages.updateCheckTitle, message: messages.updateCurrent, detail: version }, parent)
++      return
++    }
++    if (result.kind !== 'available') {
++      await ordinaryMessageBox({
++        type: 'error', title: messages.updateCheckFailedTitle,
++        message: result.kind === 'network-error' ? messages.updateCheckNetworkFailed
++          : result.kind === 'incomplete' ? messages.mandatoryNoRelease : messages.updateCheckFailed,
++      }, parent)
++      return
++    }
++    const detail = result.installer === undefined ? version
++      : `${version}\n\n${formatDesktopMessage(messages.linuxUpdateInstaller, { file: result.installer })}`
++    const open = result.installer === undefined ? messages.mandatoryViewDownload : messages.updateDownload
++    const buttons = result.mirrorUrl === undefined ? [open, messages.updateClose] : [open, 'GitHub', messages.updateClose]
++    const choice = await ordinaryMessageBox({
++      title: messages.updateCheckTitle,
++      message: formatDesktopMessage(messages.updateAvailable, { version: result.version }),
++      detail, buttons, cancelId: buttons.length - 1,
++    }, parent)
++    if (choice.response === buttons.length - 1 || isQuitting()) return
++    try {
++      if (choice.response === 0 && result.mirrorUrl !== undefined) {
++        await shell.openExternal(result.mirrorUrl).catch(() => shell.openExternal(result.url))
++      } else {
++        await shell.openExternal(result.url)
++      }
++    } catch (error) {
++      console.error('Linux update check: could not open the download link', error)
++      await ordinaryMessageBox({ type: 'error', title: messages.updateCheckTitle,
++        message: messages.mandatoryViewPageFailed, detail: result.url }, parent)
++    }
++  }
++
++  const openLinuxUpdatePrompt = async (): Promise<void> => {
++    const parent = currentDialogWindow()
++    if (isQuitting() || parent === undefined || parent.isDestroyed()) return
++    const controller = new AbortController()
++    ordinaryDialogs.add(controller)
++    const { messages } = locale
++    const progress = updateDialog.show(parent, {
++      title: messages.updateCheckTitle, message: messages.updateChecking,
++      buttons: [messages.cancel], cancelId: 0, signal: controller.signal,
++    }).then(() => { controller.abort() }, (error: unknown) => {
++      console.error('Linux update check: could not show progress', error)
++      controller.abort()
++    })
++    let result: LinuxReleaseUpdate
++    try {
++      const appUpdateConfig = await readFile(join(process.resourcesPath, 'app-update.yml'), 'utf8')
++      const packageType = await readFile(join(process.resourcesPath, 'dsh-linux-package-type'), 'utf8')
++        .then(type => type.trim(), (error: NodeJS.ErrnoException) => {
++          if (error.code !== 'ENOENT') console.warn('Linux update check: could not read installer format', error)
++          return undefined
++        })
++      controller.signal.throwIfAborted()
++      result = await checkLinuxReleaseUpdate(
++        appUpdateConfig, app.getVersion(), process.arch, packageType, (url, init) => net.fetch(url, init),
++        controller.signal, process.env.DSH_LINUX_UPDATE_MIRROR,
++      )
++      if (controller.signal.aborted) return
++    } catch (error) {
++      if (controller.signal.aborted) return
++      throw error
++    } finally {
++      controller.abort()
++      ordinaryDialogs.delete(controller)
++      await progress
++    }
++    if (!isQuitting() && !parent.isDestroyed()) await showLinuxUpdateResult(parent, result)
++  }
++
+   let promptOperation: Promise<void> | undefined
+   let policyAuthenticationQueued = false
+   /** Present check results only while their captured channel revision remains current. */
+   const openUpdatePrompt = (manual = false): Promise<void> => {
++    if (linuxCommunityBuild) {
++      if (promptOperation !== undefined) {
++        updateDialog.focus()
++        return promptOperation
++      }
++      promptOperation = openLinuxUpdatePrompt()
++        .catch((error: unknown) => {
++          console.error('Linux update check failed', error)
++          return showUpdateFailure({ phase: 'error', failedOperation: 'check' })
++        })
++        .finally(() => { promptOperation = undefined })
++      return promptOperation
++    }
+     if (channelState?.error !== undefined) {
+       return showConfigurationError()
+     }
+@@ -1278,7 +1377,7 @@ async function main(): Promise<void> {
+ 
+   const automaticCheck = (): void => {
+     if (!quitting) void mandatoryPolicy?.check('foreground-or-resume').catch((error: unknown) => { console.error(error) })
+-    if (!quitting) void updateSchedule.check().catch((error: unknown) => { console.error(error) })
++    if (!quitting && !linuxCommunityBuild) void updateSchedule.check().catch((error: unknown) => { console.error(error) })
+   }
+   powerMonitor.on('resume', automaticCheck)
+   app.on('will-quit', () => {
+@@ -1294,11 +1393,8 @@ async function main(): Promise<void> {
+     applicationVersion: app.getVersion(),
+     // The release has no separate build number; omit Electron's bundle version.
+     version: '',
+-    copyright: process.platform === 'linux' && app.isPackaged
+-      ? `${currentDesktopLocale().id === 'zh-CN' ? 'Linux 社区构建' : 'Linux community build'}\nhttps://github.com/LeiSteins/deepseek-harness-linux`
+-      : '',
+-    ...(process.platform === 'linux' && app.isPackaged
+-      ? { website: 'https://github.com/LeiSteins/deepseek-harness-linux' } : {}),
++    copyright: linuxCommunityBuild ? `${communityCredit()}\n${communityUrl}` : '',
++    ...(linuxCommunityBuild ? { website: communityUrl } : {}),
+     iconPath: applicationIconPath,
+   })
+   // A custom application menu replaces Electron's default menu, so macOS needs
+@@ -1752,6 +1848,7 @@ async function main(): Promise<void> {
+   const finishQuit = (): void => {
+     quitting = true
+     shuttingDown = true
++    if (linuxCommunityBuild) for (const controller of ordinaryDialogs) controller.abort()
+     updateJournal?.action('quit-requested')
+     quitConfirmation.dispose()
+     backgroundNotice?.dispose()
+diff --git a/apps/desktop/src/preload-app.ts b/apps/desktop/src/preload-app.ts
+index 35415601..02a6efc1 100644
+--- a/apps/desktop/src/preload-app.ts
++++ b/apps/desktop/src/preload-app.ts
+@@ -68,7 +68,7 @@ function createProductApi(): DshDesktopProductApi {
+     },
+     textures: createSharedTextureClientExport(ipcRenderer),
+     updates: {
+-      channels: {
++      ...(process.platform === 'linux' ? {} : { channels: {
+         get: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelGet) as Promise<DesktopChannelState>,
+         set: channel => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelSet, channel) as Promise<DesktopChannelChangeResult>,
+         unlockNightly: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelUnlock) as Promise<DesktopChannelChangeResult>,
+@@ -77,7 +77,7 @@ function createProductApi(): DshDesktopProductApi {
+           ipcRenderer.on(DESKTOP_IPC.updatesChannelChanged, handle)
+           return () => { ipcRenderer.off(DESKTOP_IPC.updatesChannelChanged, handle) }
+         },
+-      },
++      } }),
+       status: () => ipcRenderer.invoke(DESKTOP_IPC.updatesStatus) as Promise<DesktopUpdatePresentation>,
+       open: () => ipcRenderer.invoke(DESKTOP_IPC.updatesOpen) as Promise<void>,
+       subscribe(listener) {
+diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
+index de491e9f..03c3901b 100644
+--- a/apps/desktop/tests/main-startup.spec.ts
++++ b/apps/desktop/tests/main-startup.spec.ts
+@@ -70,6 +70,7 @@ const harness = await vi.hoisted(async () => {
+   let quitCompleted = deferred()
+   let policyBlocked = deferred()
+   let embeddedPolicy: unknown
++  let linuxPackageType: 'deb' | undefined
+   let closeWindowsOnQuit = false
+   let updateState: DesktopUpdateState = { phase: 'idle' }
+   let platformDisposeDeferred: ReturnType<typeof deferred> | undefined
+@@ -197,7 +198,7 @@ const harness = await vi.hoisted(async () => {
+     whenReady: () => Promise.resolve(),
+     getLocale: (): string => 'en-US',
+     getPreferredSystemLanguages: () => ['en-US'],
+-    getVersion: () => '1.0.0',
++    getVersion: (): string => '1.0.0',
+     getAppPath: (): string => 'desktop-test-app',
+     setAppLogsPath: vi.fn(),
+     getPath: vi.fn<(name: string) => string>(),
+@@ -271,6 +272,7 @@ const harness = await vi.hoisted(async () => {
+     } | undefined) { feedStateOnSwitch = value },
+     dialog: { showOpenDialog: vi.fn(), showErrorBox: vi.fn(), showMessageBox: vi.fn() },
+     openExternal: vi.fn(async () => {}),
++    fetchLinuxReleases: vi.fn<() => Promise<Response>>(),
+     showItemInFolder: vi.fn(),
+     protocolHandle: vi.fn<(scheme: string, handler: (request: Request) => Response | Promise<Response>) => void>(),
+     applyRelease: vi.fn(() => { preparing.resolve(); return prepared.promise }),
+@@ -285,6 +287,8 @@ const harness = await vi.hoisted(async () => {
+     packageChannel: undefined as string | undefined,
+     get embeddedPolicy() { return embeddedPolicy },
+     set embeddedPolicy(value: unknown) { embeddedPolicy = value },
++    get linuxPackageType() { return linuxPackageType },
++    set linuxPackageType(value: 'deb' | undefined) { linuxPackageType = value },
+     nextNavigation() { navigated = deferred(); return navigated.promise },
+     nextHostStart() { hostStarted = deferred(); return hostStarted.promise },
+     deferPlatformDispose() { platformDisposeDeferred = deferred(); return platformDisposeDeferred },
+@@ -319,6 +323,7 @@ const harness = await vi.hoisted(async () => {
+       policyBlocked = deferred()
+       harness.packageChannel = undefined
+       embeddedPolicy = undefined
++      linuxPackageType = undefined
+       fileDrag.install.mockReset()
+       fileDrag.dispose.mockReset().mockResolvedValue(undefined)
+       platformDisposeDeferred = undefined
+@@ -342,6 +347,7 @@ vi.mock('electron', () => ({
+   WebContentsView: harness.FakeView,
+   dialog: harness.dialog,
+   shell: { openExternal: harness.openExternal, showItemInFolder: harness.showItemInFolder },
++  net: { fetch: harness.fetchLinuxReleases },
+   nativeTheme: harness.nativeTheme,
+   ipcMain: {
+     on: harness.ipcOn,
+@@ -371,8 +377,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
+   const original = await importOriginal<typeof import('node:fs/promises')>()
+   return { ...original, readFile: vi.fn((path: Parameters<typeof original.readFile>[0], encoding?: 'utf8') => {
+     if (path === join('desktop-test-app', 'package.json')) {
+-      return Promise.resolve(JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
+-        dshDesktopUpdateChannel: harness.packageChannel }))
++      return Promise.resolve(JSON.stringify({ dshDesktopAppId: harness.linuxPackageType === undefined ? 'com.deepseek.dsh' : 'io.github.leisteins.dshlinux',
++        dshMandatoryUpdatePolicy: harness.embeddedPolicy, dshDesktopUpdateChannel: harness.packageChannel }))
++    }
++    if (path === join('desktop-test-resources', 'app-update.yml') && harness.linuxPackageType !== undefined) {
++      return Promise.resolve('provider: github\nowner: test-owner\nrepo: test-linux-build\n')
++    }
++    if (path === join('desktop-test-resources', 'dsh-linux-package-type') && harness.linuxPackageType !== undefined) {
++      return Promise.resolve(harness.linuxPackageType + '\n')
+     }
+     return encoding === undefined ? original.readFile(path) : original.readFile(path, encoding)
+   }) }
+@@ -1889,6 +1901,77 @@ describe('desktop main startup', () => {
+     expect(harness.windows[0]).toBe(window)
+   })
+ 
++  it('identifies the community project in the Linux About dialog', async () => {
++    vi.stubGlobal('process', { ...process, platform: 'linux' })
++    harness.linuxPackageType = 'deb'
++    await readyWorkspace()
++    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 })
++    ;(applicationMenuItems()[0]!.click as () => void)()
++    await vi.advanceTimersByTimeAsync(0)
++    expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
++      detail: expect.stringContaining('Linux community build\nhttps://github.com/LeiSteins/deepseek-harness-linux'),
++    }))
++  })
++
++  it.each([
++    { arch: 'x64', mirror: undefined, selected: 0, mirroredDownload: false },
++    { arch: 'x64', mirror: 'https://mirror.example/', selected: 0, mirroredDownload: true },
++    { arch: 'x64', mirror: 'https://mirror.example/', selected: 1, mirroredDownload: false },
++    { arch: 'arm64', mirror: 'https://mirror.example/', selected: 0, mirroredDownload: true },
++  ])('opens the selected Linux download after confirmation (mirror=$mirror, button=$selected)', async ({
++    arch, mirror, selected, mirroredDownload,
++  }) => {
++    vi.stubGlobal('process', { ...process, platform: 'linux', arch })
++    vi.stubEnv('DSH_LINUX_UPDATE_MIRROR', mirror)
++    vi.spyOn(harness.app, 'getVersion').mockReturnValue('1.0.0-alpha.2')
++    harness.linuxPackageType = 'deb'
++    const host = await readyWorkspace()
++    const version = '1.0.0-alpha.10'
++    const suffixes = arch === 'arm64' ? ['arm64.deb', 'aarch64.rpm', 'arm64.AppImage'] : ['amd64.deb', 'x86_64.rpm', 'x86_64.AppImage']
++    const installer = `dsh-linux-${version}-${suffixes[0]}`
++    const assets = [...suffixes.map(suffix => `dsh-linux-${version}-${suffix}`), 'SHA256SUMS']
++      .map(name => ({ name, state: 'uploaded', size: 1 }))
++    const response = Promise.withResolvers<Response>()
++    const confirmation = Promise.withResolvers<{ response: number }>()
++    const resultShown = Promise.withResolvers<void>()
++    harness.fetchLinuxReleases.mockReturnValueOnce(response.promise)
++    if (mirror !== undefined) {
++      harness.fetchLinuxReleases.mockResolvedValueOnce(new Response(null, { headers: { 'Content-Length': '1' } }))
++    }
++    harness.dialog.showMessageBox.mockImplementation((options: MessageBoxOptions & { signal?: AbortSignal }) => {
++      if (options.message === en.updateChecking) {
++        return new Promise(resolve => options.signal!.addEventListener('abort', () => { resolve({ response: 0 }) }))
++      }
++      resultShown.resolve()
++      return confirmation.promise
++    })
++
++    expect(harness.app.setAboutPanelOptions).toHaveBeenCalledWith(expect.objectContaining({
++      website: 'https://github.com/LeiSteins/deepseek-harness-linux',
++    }))
++    const applicationUpdate = applicationMenuItems().find(item => item.label === en.checkUpdatesMenu)!
++    ;(applicationUpdate as { click: () => void }).click()
++    const ipcUpdate = invoke(DESKTOP_IPC.updatesOpen, 'app')
++    response.resolve(Response.json([{ tag_name: `dsh-v${version}`, draft: false, prerelease: true, assets }]))
++    await resultShown.promise
++    expect(harness.fetchLinuxReleases).toHaveBeenCalledTimes(mirror === undefined ? 1 : 2)
++    const buttons = mirror === undefined ? [en.updateDownload, en.updateClose] : [en.updateDownload, 'GitHub', en.updateClose]
++    expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
++      message: `New version available: ${version}`,
++      detail: `Current version: 1.0.0-alpha.2\n\nDownload and install ${installer}.`,
++      buttons, cancelId: buttons.length - 1,
++    }))
++    expect(harness.openExternal).not.toHaveBeenCalled()
++    confirmation.resolve({ response: selected })
++    await ipcUpdate
++    const url = `https://github.com/test-owner/test-linux-build/releases/download/dsh-v${version}/${installer}`
++    expect(harness.openExternal).toHaveBeenCalledExactlyOnceWith(mirroredDownload ? mirror + url : url)
++    expect(host.stop).not.toHaveBeenCalled()
++    expect(harness.updateCheck).not.toHaveBeenCalled()
++    expect(harness.updateDownload).not.toHaveBeenCalled()
++    expect(harness.updateInstall).not.toHaveBeenCalled()
++  })
++
+   it('hides the workspace before intentional Host shutdown can look like reconnection', async () => {
+     const host = await readyWorkspace()
+     const window = harness.windows[0]!
+diff --git a/apps/desktop/tests/preload-app.spec.ts b/apps/desktop/tests/preload-app.spec.ts
+index b1c520fc..a78c70a9 100644
+--- a/apps/desktop/tests/preload-app.spec.ts
++++ b/apps/desktop/tests/preload-app.spec.ts
+@@ -315,14 +315,16 @@ it.each(['dsh-app://app/?next', 'dsh-app://app/#part', 'https://example.com/'])(
+ 
+ 
+ it('exposes channel choices and scoped subscriptions without exposing updater objects', async () => {
++  vi.stubGlobal('process', { ...process, platform: 'win32' })
+   vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
+   await import('../src/preload-app.ts')
+   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
+-  await api.updates.channels.get()
+-  await api.updates.channels.set('stable')
++  const channels = api.updates.channels!
++  await channels.get()
++  await channels.set('stable')
+   expect(electron.ipcRenderer.invoke.mock.calls).toEqual([[DESKTOP_IPC.updatesChannelGet], [DESKTOP_IPC.updatesChannelSet, 'stable']])
+   const listener = vi.fn()
+-  const dispose = api.updates.channels.subscribe(listener)
++  const dispose = channels.subscribe(listener)
+   const handler = electron.ipcRenderer.on.mock.calls.find(([channel]) => channel === DESKTOP_IPC.updatesChannelChanged)?.[1] as
+     (event: unknown, state: unknown) => void
+   const state = { channel: 'stable', unlocked: false, changing: false }
+@@ -332,14 +334,25 @@ it('exposes channel choices and scoped subscriptions without exposing updater ob
+   expect(electron.ipcRenderer.off).toHaveBeenCalledWith(DESKTOP_IPC.updatesChannelChanged, handler)
+ })
+ 
+-
+ it('exposes nightly confirmation separately from public channel selection', async () => {
++  vi.stubGlobal('process', { ...process, platform: 'win32' })
+   vi.stubGlobal('location', new URL('dsh-app://app/'))
+   await import('../src/preload-app.ts')
+   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
+-  await api.updates.channels.set('develop')
+-  await api.updates.channels.unlockNightly()
++  const channels = api.updates.channels!
++  await channels.set('develop')
++  await channels.unlockNightly()
+   expect(electron.ipcRenderer.invoke.mock.calls).toEqual([
+     [DESKTOP_IPC.updatesChannelSet, 'develop'], [DESKTOP_IPC.updatesChannelUnlock],
+   ])
+ })
++
++it('offers the community check on Linux without exposing the upstream channel controls', async () => {
++  vi.stubGlobal('process', { ...process, platform: 'linux' })
++  vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
++  await import('../src/preload-app.ts')
++  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
++  expect(api.updates.channels).toBeUndefined()
++  await api.updates.open()
++  expect(electron.ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(DESKTOP_IPC.updatesOpen)
++})

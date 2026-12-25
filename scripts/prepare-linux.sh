@@ -36,6 +36,10 @@ patches=(
   0007-linux-host-environment.patch
 )
 for patch in "${patches[@]}"; do
+  # Starting with 0.4.0 the upstream renderer owns Linux caption controls.
+  if [[ $series == 0.4.0 && ( $patch == 0003-linux-caption.patch || $patch == 0006-linux-welcome-window.patch ) ]]; then
+    continue
+  fi
   path="$repo/patches/$patch"
   for group in "$tag" "series/$series"; do
     if [[ -f "$repo/patches/$group/$patch" ]]; then
@@ -63,12 +67,13 @@ add_resource() {
 # List inputs explicitly so missing files fail preflight and local extras stay out.
 overlay=(
   apps/desktop/cli/dsh-linux
-  apps/desktop/src/caption-controls.ts
   apps/desktop/src/linux-release-update.ts
-  apps/desktop/tests/caption-controls.client.spec.ts
   apps/desktop/tests/linux-release-update.spec.ts
   apps/desktop-host/src/node-environment.ts
 )
+if [[ $series != 0.4.0 ]]; then
+  overlay+=(apps/desktop/src/caption-controls.ts apps/desktop/tests/caption-controls.client.spec.ts)
+fi
 for file in "${overlay[@]}"; do
   add_resource "$repo/overlay/$file" "$file"
 done
