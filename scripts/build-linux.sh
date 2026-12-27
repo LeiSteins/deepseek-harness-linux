@@ -52,10 +52,16 @@ trap 'rm -rf -- "$stage"' EXIT
 "$repo/scripts/prepare-linux.sh" --apply "$upstream" "$tag"
 
 pnpm install --frozen-lockfile
+# Windows runtime fixtures resolve Electron synchronously inside a timed test.
+pnpm --dir apps/desktop exec node -e "require('electron')"
+environment_test=scripts/client-build-environment.client.spec.ts
+if [[ -f scripts/client-build-environment.host.spec.ts ]]; then
+  environment_test=scripts/client-build-environment.host.spec.ts
+fi
 caption_test=apps/desktop/tests/caption-controls.client.spec.ts
 if [[ ${upstream_version%%-*} == 0.4.0 ]]; then caption_test=apps/desktop/tests/linux-caption.client.spec.ts; fi
 pnpm exec vitest run \
-  scripts/client-build-environment.client.spec.ts \
+  "$environment_test" \
   apps/desktop/tests/desktop-build-paths.spec.ts \
   apps/desktop/tests/runtime-preparation.spec.ts \
   apps/desktop/tests/runtime-file-policy.spec.ts \

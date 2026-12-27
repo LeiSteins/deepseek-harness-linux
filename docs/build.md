@@ -8,7 +8,7 @@
 git clone https://github.com/LeiSteins/deepseek-harness-linux.git
 cd deepseek-harness-linux
 
-tag=dsh-v0.4.0-alpha.1
+tag=dsh-v0.4.0-rc.1
 git clone --depth 1 --branch "$tag" https://github.com/deepseek-ai/deepseek-harness.git upstream
 ./scripts/build-linux.sh upstream "$tag" dist
 ```
