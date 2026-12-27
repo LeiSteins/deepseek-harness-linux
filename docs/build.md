@@ -28,7 +28,7 @@ git clone --depth 1 --branch "$tag" https://github.com/deepseek-ai/deepseek-harn
 1. 精确标签目录，如 `patches/dsh-v0.2.3-alpha.2/`。
 2. 同一上游版本的系列目录，如 `patches/series/0.3.0/`，适用于 `0.3.0` 及其所有预发布版本。
 3. 通用目录 `patches/`。
-上游 0.4.0 系列已提供 Linux 主窗口和欢迎窗口的标题栏控件。该系列跳过 `0003`、`0006` 和对应的标题栏附加文件，构建时运行上游的 `linux-caption.client.spec.ts`。
+0.4.0 系列的 `0003` 补丁在上游标题栏控件上恢复旧版 SVG 按钮样式，同时适用于主窗口和欢迎窗口。该系列跳过 `0006` 和旧版标题栏附加文件，构建时运行 `linux-caption.client.spec.ts`。
 
 修改上游已有文件时使用补丁。新增源码和测试按上游相对路径放在 `overlay/`，并登记到 [prepare-linux.sh](../scripts/prepare-linux.sh) 的 `overlay` 列表。脚本在临时 Git 索引中合并补丁、新增文件和打包配置，遇到同名文件时停止。只有 `--apply` 会写入上游工作区，完整构建已包含此步骤。
 

@@ -1,0 +1,113 @@
+diff --git a/apps/desktop/src/linux-caption.ts b/apps/desktop/src/linux-caption.ts
+index ea63df44..ff77e732 100644
+--- a/apps/desktop/src/linux-caption.ts
++++ b/apps/desktop/src/linux-caption.ts
+@@ -3,6 +3,17 @@ import { ipcRenderer } from 'electron'
+ import { DESKTOP_IPC } from './ipc.ts'
+ import { resolveDesktopLocale } from './locale.ts'
+ 
++const ICONS = {
++  minimize: '<line x1="0" y1="5.5" x2="10" y2="5.5"/>',
++  maximize: '<rect x="0.5" y="0.5" width="9" height="9"/>',
++  restore: '<path d="M2.5 0.5H9.5V7.5"/><path d="M0.5 2.5H7.5V9.5H0.5Z"/>',
++  close: '<line x1="0.5" y1="0.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="0.5" x2="0.5" y2="9.5"/>',
++} as const
++
++function icon(name: keyof typeof ICONS): string {
++  return `<svg aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1">${ICONS[name]}</svg>`
++}
++
+ /**
+  * Mount controls over the welcome background or the shared workspace caption.
+  * @param welcomeLocale - Fixed welcome locale, omitted for the live workspace.
+@@ -25,28 +36,37 @@ export function installLinuxCaption(welcomeLocale?: string): void {
+         box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+       }
+       :host([data-maximized])::after { display: none; }
+-      button { -webkit-app-region: no-drag; border: 0; background: transparent; color: var(--dsw-alias-label-primary);
+-        font: 16px system-ui; width: 44px; padding: 0; }
+-      button:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-border-l2)); }
+-      button:last-child:hover { color: white; background: #c42b1c; }
++      button {
++        width: 46px; height: 100%; margin: 0; padding: 0; border: 0;
++        display: grid; place-items: center;
++        background: transparent; color: var(--dsw-alias-label-secondary);
++        cursor: default; -webkit-app-region: no-drag;
++      }
++      button:disabled { opacity: 0.4; }
++      button:enabled:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-border-l2)); color: var(--dsw-alias-label-primary); }
++      button:last-child:enabled:hover { background: #c42b1c; color: #ffffff; }
++      button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
++      :host-context(html[data-input-modality='pointer']) button:focus-visible { outline-color: transparent; }
++      svg { display: block; }
+     `)
+     shadow.adoptedStyleSheets = [sheet]
+-    const button = (glyph: string, click: () => void): HTMLButtonElement => {
++    const button = (glyph: keyof typeof ICONS, click: () => void): HTMLButtonElement => {
+       const control = document.createElement('button')
+       control.type = 'button'
+-      control.textContent = glyph
++      control.innerHTML = icon(glyph)
+       control.onmousedown = (event) => { event.preventDefault() }
+       control.onclick = click
+       shadow.append(control)
+       return control
+     }
+-    const minimize = button('−', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'minimize') })
+-    const maximize = workspace ? button('□', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'maximize') }) : undefined
+-    const close = button('×', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'dismiss') })
++    const minimize = button('minimize', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'minimize') })
++    const maximize = button('maximize', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'maximize') })
++    maximize.disabled = !workspace
++    const close = button('close', () => { ipcRenderer.send(DESKTOP_IPC.linuxCaption, 'dismiss') })
+     const label = (): void => {
+       const { messages } = resolveDesktopLocale(welcomeLocale ?? root.lang)
+       minimize.title = messages.minimizeWindow
+-      if (maximize) maximize.title = messages.toggleMaximize
++      maximize.title = messages.toggleMaximize
+       close.title = messages.closeWindow
+       for (const control of shadow.querySelectorAll('button')) control.setAttribute('aria-label', control.title)
+     }
+@@ -54,6 +74,7 @@ export function installLinuxCaption(welcomeLocale?: string): void {
+     const observer = new MutationObserver(label)
+     const onMaximized = (_event: Electron.IpcRendererEvent, maximized: boolean): void => {
+       host.toggleAttribute('data-maximized', maximized)
++      maximize.innerHTML = icon(maximized ? 'restore' : 'maximize')
+     }
+     if (workspace) {
+       observer.observe(root, { attributes: true, attributeFilter: ['lang'] })
+diff --git a/apps/desktop/tests/linux-caption.client.spec.ts b/apps/desktop/tests/linux-caption.client.spec.ts
+index cec3a854..a9d8ab22 100644
+--- a/apps/desktop/tests/linux-caption.client.spec.ts
++++ b/apps/desktop/tests/linux-caption.client.spec.ts
+@@ -24,6 +24,7 @@ function caption() {
+   const host = document.querySelector('[data-window-controls]')!
+   const buttons = [...host.shadowRoot!.querySelectorAll('button')]
+   for (const button of buttons) {
++    expect(button.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 10 10')
+     const down = new MouseEvent('mousedown', { cancelable: true })
+     button.dispatchEvent(down)
+     expect(down.defaultPrevented).toBe(true)
+@@ -32,10 +33,11 @@ function caption() {
+   return { host, buttons, labels }
+ }
+ 
+-it('offers only minimize and dismiss in the fixed welcome locale', () => {
++it('keeps maximize disabled in the fixed welcome window', () => {
+   installLinuxCaption('zh-CN')
+   const { buttons, labels } = caption()
+-  expect(labels()).toEqual([['最小化', '最小化'], ['关闭', '关闭']])
++  expect(labels()).toEqual([['最小化', '最小化'], ['最大化或还原', '最大化或还原'], ['关闭', '关闭']])
++  expect(buttons[1]!.disabled).toBe(true)
+   for (const button of buttons) button.click()
+   expect(send.mock.calls).toEqual([[DESKTOP_IPC.linuxCaption, 'minimize'], [DESKTOP_IPC.linuxCaption, 'dismiss']])
+   expect(ipcRenderer.listenerCount(DESKTOP_IPC.linuxMaximized)).toBe(0)
+@@ -53,6 +55,8 @@ it('updates workspace labels and maximized state until pagehide', async () => {
+   for (const maximized of [true, false]) {
+     ipcRenderer.emit(DESKTOP_IPC.linuxMaximized, {}, maximized)
+     expect(host.hasAttribute('data-maximized')).toBe(maximized)
++    expect(buttons[1]!.querySelector('svg rect') !== null).toBe(!maximized)
++    expect(buttons[1]!.querySelectorAll('svg path')).toHaveLength(maximized ? 2 : 0)
+   }
+   window.dispatchEvent(new Event('pagehide'))
+   expect(host.isConnected).toBe(false)

@@ -36,8 +36,8 @@ patches=(
   0007-linux-host-environment.patch
 )
 for patch in "${patches[@]}"; do
-  # Starting with 0.4.0 the upstream renderer owns Linux caption controls.
-  if [[ $series == 0.4.0 && ( $patch == 0003-linux-caption.patch || $patch == 0006-linux-welcome-window.patch ) ]]; then
+  # The 0.4.0 caption patch covers both the workspace and welcome window.
+  if [[ $series == 0.4.0 && $patch == 0006-linux-welcome-window.patch ]]; then
     continue
   fi
   path="$repo/patches/$patch"
